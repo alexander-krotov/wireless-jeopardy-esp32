@@ -1,5 +1,6 @@
 // Base module firmware: game logic, main display, ESP-NOW hub.
 #include <Arduino.h>
+#include <Preferences.h>
 
 #include "EspNowLink.h"
 #include "QuizConfig.h"
@@ -15,6 +16,20 @@ static ConsoleManager   g_consoles;
 static GameStateMachine g_game;
 static Display          g_display;
 static uint32_t         g_lastBroadcastMs = 0;
+static Preferences      g_prefs;
+
+static constexpr uint32_t MIN_ANSWER_TIME_MS = 3000;
+static constexpr uint32_t MAX_ANSWER_TIME_MS = 60000;
+
+// Touch -/+ on the answer-time setting; persisted in NVS.
+static void onAnswerTimeChange(int32_t deltaMs) {
+  if (g_game.state() == GameState::Running) return;
+  int32_t t = (int32_t)g_game.answerTimeMs() + deltaMs;
+  t         = constrain(t, (int32_t)MIN_ANSWER_TIME_MS, (int32_t)MAX_ANSWER_TIME_MS);
+  g_game.setAnswerTimeMs((uint32_t)t);
+  g_prefs.putUInt("answerMs", (uint32_t)t);
+  Serial.printf("[settings] answer time %ld ms\n", (long)t);
+}
 
 static void broadcastState() {
   StateMsg m{};
@@ -58,10 +73,13 @@ void setup() {
   delay(500);
   Serial.println("\n=== Quiz base ===");
 
-  g_display.begin();
+  g_prefs.begin("quiz", false);
+  uint32_t answerMs = g_prefs.getUInt("answerMs", QuizConfig::DEFAULT_ANSWER_TIME_MS);
+  g_game.begin(constrain(answerMs, MIN_ANSWER_TIME_MS, MAX_ANSWER_TIME_MS));
+
+  if (!g_display.begin(onAnswerTimeChange)) Serial.println("Display init FAILED");
   if (!g_link.begin(QuizConfig::WIFI_CHANNEL)) Serial.println("ESP-NOW init FAILED");
   EspNowLink::printOwnMac();
-  g_game.begin(QuizConfig::DEFAULT_ANSWER_TIME_MS);
 }
 
 void loop() {
