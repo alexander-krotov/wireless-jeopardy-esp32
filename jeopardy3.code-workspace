@@ -1,0 +1,12 @@
+{
+  "folders": [
+    { "name": "base",   "path": "base" },
+    { "name": "player", "path": "player" },
+    { "name": "master", "path": "master" },
+    { "name": "shared", "path": "shared" },
+    { "name": "root",   "path": "." }
+  ],
+  "settings": {
+    "files.associations": { "*.h": "cpp" }
+  }
+}

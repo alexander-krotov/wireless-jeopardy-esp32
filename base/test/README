@@ -1,0 +1,2 @@
+Unit tests for the base firmware (run with `pio test`).
+Good candidates: GameStateMachine transitions, QuizProtocol::validate().

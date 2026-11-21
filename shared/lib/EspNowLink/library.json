@@ -1,0 +1,6 @@
+{
+  "name": "EspNowLink",
+  "version": "0.1.0",
+  "description": "Thin ESP-NOW wrapper: init on a fixed channel, broadcast/unicast send, queued receive",
+  "dependencies": { "QuizProtocol": "*" }
+}

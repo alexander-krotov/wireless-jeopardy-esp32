@@ -1,0 +1,42 @@
+# Jeopardy-style Quiz Buzzer System
+
+| Device            | Hardware                               | Firmware   | Count |
+|-------------------|----------------------------------------|------------|-------|
+| Base module       | Waveshare ESP32-C5-Touch-LCD-3.5       | `base/`    | 1     |
+| Player console    | LilyGO Mini D1 Plus (ESP32-C3)         | `player/`  | 4     |
+| Quiz master       | LilyGO Mini D1 Plus (ESP32-C3)         | `master/`  | 1     |
+
+All devices talk over **ESP-NOW** on a fixed 2.4 GHz channel (`shared/lib/QuizConfig`).
+
+## Layout
+
+```
+shared/lib/      code shared by all firmwares (protocol, ESP-NOW wrapper, button, config)
+base/            base module: game state machine, display, console tracking
+player/          player console (envs player1..player4 set PLAYER_ID)
+master/          quiz master console: START / RESET
+tools/           host-side helper scripts
+hardware/        wiring, enclosures, BOM
+docs/            protocol and architecture notes
+```
+
+## Building
+
+Open `jeopardy3.code-workspace` in VS Code with the PlatformIO extension, or use the CLI:
+
+```sh
+cd base   && pio run -t upload
+cd player && pio run -e player1 -t upload     # repeat for player2..4
+cd master && pio run -t upload
+```
+
+`tools/flash_all_players.ps1` flashes the four player consoles one after another.
+
+## Game flow
+
+1. Master presses **START** -> base starts the timer and broadcasts `RUNNING`; player LEDs turn green.
+2. First player to press -> base shows the winner, broadcasts `ANSWERING`; winner's LED turns red, the others dim orange.
+3. No press before the timer expires -> `TIMEOUT`.
+4. **START** begins a new round, **RESET** returns to `IDLE`.
+
+See [docs/protocol.md](docs/protocol.md) and [docs/architecture.md](docs/architecture.md).
