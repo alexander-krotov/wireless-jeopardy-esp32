@@ -2,5 +2,5 @@
   "name": "ConsoleCommon",
   "version": "0.1.0",
   "description": "Code shared by player and master consoles: battery measurement and periodic PING",
-  "dependencies": { "QuizProtocol": "*", "EspNowLink": "*" }
+  "dependencies": { "QuizProtocol": "*", "EspNowLink": "*", "adafruit/Adafruit NeoPixel": "^1.12.0" }
 }

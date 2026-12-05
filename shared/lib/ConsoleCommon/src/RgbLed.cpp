@@ -1,6 +1,7 @@
 #include "RgbLed.h"
 
 void RgbLed::begin() {
+  m_pixel.begin();
   m_written = UINT32_MAX;
   write(OFF);
 }
@@ -32,5 +33,6 @@ void RgbLed::write(uint32_t rgb) {
   uint8_t r = ((rgb >> 16) & 0xFF) * m_brightness / 255;
   uint8_t g = ((rgb >> 8) & 0xFF) * m_brightness / 255;
   uint8_t b = (rgb & 0xFF) * m_brightness / 255;
-  rgbLedWrite(m_pin, r, g, b);
+  m_pixel.setPixelColor(0, r, g, b);
+  m_pixel.show();
 }

@@ -1,8 +1,9 @@
 #pragma once
+#include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
 
 // Single WS2812 indicator LED with simple blink patterns.
-// Uses rgbLedWrite() from Arduino-ESP32 core 3.x (RMT based, handles GRB order).
+// Driven by the Adafruit NeoPixel library (GRB order, 800 kHz).
 class RgbLed {
  public:
   enum class Pattern : uint8_t {
@@ -22,7 +23,8 @@ class RgbLed {
   static constexpr uint32_t WHITE  = 0xFFFFFF;
 
   // brightness 0..255 scales every colour (WS2812 at full power is blinding).
-  explicit RgbLed(uint8_t pin, uint8_t brightness = 64) : m_pin(pin), m_brightness(brightness) {}
+  explicit RgbLed(uint8_t pin, uint8_t brightness = 64)
+      : m_pixel(1, pin, NEO_GRB + NEO_KHZ800), m_brightness(brightness) {}
 
   void begin();
   void set(uint32_t rgb, Pattern p = Pattern::Solid);
@@ -33,9 +35,9 @@ class RgbLed {
  private:
   void write(uint32_t rgb);
 
-  uint8_t  m_pin;
-  uint8_t  m_brightness;
-  uint32_t m_color   = OFF;
-  Pattern  m_pattern = Pattern::Solid;
-  uint32_t m_written = UINT32_MAX;
+  Adafruit_NeoPixel m_pixel;
+  uint8_t           m_brightness;
+  uint32_t          m_color   = OFF;
+  Pattern           m_pattern = Pattern::Solid;
+  uint32_t          m_written = UINT32_MAX;
 };
