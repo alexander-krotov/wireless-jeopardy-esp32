@@ -30,6 +30,9 @@ static constexpr uint16_t TICK_BEEP_HZ           = 1500;
 static constexpr uint16_t TICK_BEEP_MS           = 100;
 static constexpr uint16_t TIMEOUT_BEEP_HZ        = 1000;
 static constexpr uint16_t TIMEOUT_BEEP_MS        = 400;
+// Short beep when a player number appears on screen.
+static constexpr uint16_t ANSWER_BEEP_HZ         = 2000;
+static constexpr uint16_t ANSWER_BEEP_MS         = 80;
 
 // Touch -/+ on the answer-time setting; persisted in NVS.
 static void onAnswerTimeChange(int32_t deltaMs) {
@@ -66,6 +69,8 @@ static void updateSounds() {
     }
   } else if (s == GameState::Timeout && lastState == GameState::Running) {
     g_speaker.beep(TIMEOUT_BEEP_HZ, TIMEOUT_BEEP_MS);
+  } else if (s == GameState::Answering && lastState != GameState::Answering) {
+    g_speaker.beep(ANSWER_BEEP_HZ, ANSWER_BEEP_MS);
   }
   lastState = s;
 }

@@ -69,7 +69,7 @@ dependency on the console having received the latest STATE.
 | TIMEOUT    | ignored for the first 500 ms (late press), then false start             |
 | ANSWERING  | ignored                                                                 |
 
-- ANSWERING lasts 5 s, then the base returns to IDLE by itself (START / RESET still work earlier).
+- ANSWERING lasts 5 s, then the base returns to IDLE by itself. START is ignored meanwhile; RESET returns to IDLE at once.
 
 ## Sequence
 

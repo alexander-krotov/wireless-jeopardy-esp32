@@ -14,6 +14,10 @@ void GameStateMachine::start() {
     Serial.println("[game] START ignored: timer already running");
     return;
   }
+  if (m_state == GameState::Answering) {
+    Serial.println("[game] START ignored: player number on screen");
+    return;
+  }
   m_round++;
   m_winner     = 0;
   m_falseStart = false;
