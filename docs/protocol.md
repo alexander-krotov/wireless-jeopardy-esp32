@@ -76,7 +76,7 @@ dependency on the console having received the latest STATE.
 ```
 Master        Base                       Player n
   |--START----->|                            |
-  |             |--STATE(RUNNING,r)--------->|  green LED
+  |             |--STATE(RUNNING,r)--------->|  (LED stays off)
   |             |                            |<- button
   |             |<-------PRESS(id, age)------|  (resent every 15 ms until acked)
   |             |--PRESS_ACK(n, id)--------->|

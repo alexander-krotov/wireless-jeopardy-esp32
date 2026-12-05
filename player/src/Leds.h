@@ -7,11 +7,9 @@
 class Leds {
  public:
   enum class Mode : uint8_t {
-    Off,     // idle / round over                 -> off
-    Armed,   // timer running, press now          -> green
-    Buzzed,  // press sent, no ack from base yet  -> red fast blink
+    Off,     // idle / timer running / another player buzzed first -> off
+    Buzzed,  // press sent, no ack from base yet  -> blue fast blink
     Winner,  // this player buzzed first          -> red
-    Lost,    // another player buzzed first       -> dim orange
     NoLink,  // no state from base for a while    -> blue slow blink
   };
 
@@ -21,6 +19,9 @@ class Leds {
   void setMode(Mode m);
   Mode mode() const { return m_mode; }
   void update() { m_led.update(); }
+
+  // TEST: blocks, blinking green for durationMs, then turns the LED off.
+  void testBlinkGreen(uint32_t durationMs);
 
  private:
   RgbLed m_led;

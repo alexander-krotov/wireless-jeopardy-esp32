@@ -15,8 +15,8 @@
   The base alone decides: win, false start or ignored.
 - Uses base STATE broadcasts only to drive the LED.
 - Button on GPIO5 (active-low, pull-up), WS2812 on GPIO6.
-- LED: green = armed, red blinking = press not yet acked by the base, red = winner, dim orange = someone else won,
-  blue slow blink = no link to base.
+- LED: off = this player does not have the floor (timer state is not shown), blue fast blink = press not yet
+  acked by the base, red = winner, blue slow blink = no link to base.
 
 ## Master (`master/`)
 

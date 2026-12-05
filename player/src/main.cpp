@@ -84,12 +84,10 @@ static void updateLeds() {
   } else if (g_sendsLeft > 0) {
     g_leds.setMode(Leds::Mode::Buzzed);  // press not acknowledged yet
   } else {
+    // The timer state is not shown: the LED stays off while it runs.
     switch (g_state) {
-      case GameState::Running:
-        g_leds.setMode(Leds::Mode::Armed);
-        break;
       case GameState::Answering:
-        g_leds.setMode(g_winner == PLAYER_ID ? Leds::Mode::Winner : Leds::Mode::Lost);
+        g_leds.setMode(g_winner == PLAYER_ID ? Leds::Mode::Winner : Leds::Mode::Off);
         break;
       default:
         g_leds.setMode(Leds::Mode::Off);
@@ -112,6 +110,11 @@ void setup() {
   g_battery.begin();
   if (!g_link.begin(QuizConfig::WIFI_CHANNEL)) Serial.println("ESP-NOW init FAILED");
   EspNowLink::printOwnMac();
+
+  // TEST: blink green for 3 s to show setup reached this point.
+  Serial.println("TEST: blinking green");
+  g_leds.testBlinkGreen(3000);
+
   g_pinger.begin();
 }
 
