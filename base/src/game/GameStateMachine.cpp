@@ -10,6 +10,10 @@ void GameStateMachine::begin(uint32_t answerTimeMs) {
 }
 
 void GameStateMachine::start() {
+  if (m_state == GameState::Running) {
+    Serial.println("[game] START ignored: timer already running");
+    return;
+  }
   m_round++;
   m_winner     = 0;
   m_falseStart = false;

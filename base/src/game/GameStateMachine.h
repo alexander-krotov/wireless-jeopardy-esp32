@@ -10,7 +10,8 @@
 //    +--press (false start)--> ANSWERING
 //   A press in IDLE or TIMEOUT (no timer running) is a false start: the player
 //   still gets the floor, but falseStart() is set.
-//   START from ANSWERING / TIMEOUT begins a new round; RESET always -> IDLE.
+//   START from IDLE / ANSWERING / TIMEOUT begins a new round; START while RUNNING
+//   is ignored (does not restart the timer). RESET always -> IDLE.
 //
 // Players send every press; this class alone decides what a press means.
 // Presses are judged by when they happened (base clock), not when they arrived.
