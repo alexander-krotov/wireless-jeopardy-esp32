@@ -21,8 +21,7 @@
 ## Master (`master/`)
 
 - START (GPIO5) / RESET (GPIO7) buttons, active-low with pull-ups -> MASTER_CMD.
-- WS2812 on GPIO6 is an activity light: off, with a short white flash after every frame sent
-  (START / RESET and pings).
+- WS2812 on GPIO6: green blink for 3 s at startup, then off.
 
 ## Shared (`shared/lib/`)
 

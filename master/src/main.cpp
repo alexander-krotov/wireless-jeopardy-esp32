@@ -19,13 +19,6 @@ static RgbLed     g_led(PIN_STATUS_LED);
 static Battery    g_battery(PIN_BATTERY_ADC, BATTERY_DIVIDER);
 static Pinger     g_pinger(g_link, g_battery, Role::Master, 0);
 
-// Activity LED: off, with a short flash after every frame sent (commands and pings).
-static constexpr uint32_t TX_FLASH_MS    = 50;
-static constexpr uint32_t TX_FLASH_COLOR = RgbLed::WHITE;
-static uint32_t           g_seenTxCount  = 0;
-static uint32_t           g_flashSinceMs = 0;
-static bool               g_flashing     = false;
-
 static GameState g_state  = GameState::Idle;
 static uint8_t   g_winner = 0;
 
@@ -49,16 +42,16 @@ static void handlePacket(const EspNowPacket& p) {
   g_winner = m.winnerId;
 }
 
-static void updateLed() {
-  if (g_link.txCount() != g_seenTxCount) {
-    g_seenTxCount  = g_link.txCount();
-    g_flashSinceMs = millis();
-    g_flashing     = true;
-    g_led.set(TX_FLASH_COLOR);
-  } else if (g_flashing && millis() - g_flashSinceMs >= TX_FLASH_MS) {
-    g_flashing = false;
-    g_led.off();
+// TEST: blocks, blinking green for durationMs, then turns the LED off.
+static void testBlinkGreen(uint32_t durationMs) {
+  uint32_t start = millis();
+  while (millis() - start < durationMs) {
+    bool on = ((millis() - start) / 250) % 2 == 0;  // 2 Hz: 250 ms on, 250 ms off
+    g_led.set(on ? RgbLed::GREEN : RgbLed::OFF);
+    g_led.update();
+    delay(10);
   }
+  g_led.off();
   g_led.update();
 }
 
@@ -73,6 +66,11 @@ void setup() {
   g_battery.begin();
   if (!g_link.begin(QuizConfig::WIFI_CHANNEL)) Serial.println("ESP-NOW init FAILED");
   EspNowLink::printOwnMac();
+
+  // TEST: blink green for 3 s to show setup reached this point.
+  Serial.println("TEST: blinking green");
+  testBlinkGreen(3000);
+
   g_pinger.begin();
 }
 
@@ -86,6 +84,4 @@ void loop() {
   if (g_btnReset.pressed()) sendCommand(MasterCommand::Reset);
 
   g_pinger.update();
-
-  updateLed();
 }
