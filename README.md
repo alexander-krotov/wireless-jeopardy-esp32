@@ -37,6 +37,9 @@ cd master && pio run -t upload
 1. Master presses **START** -> base starts the timer and broadcasts `RUNNING`; player LEDs turn green.
 2. First player to press -> base shows the winner, broadcasts `ANSWERING`; winner's LED turns red, the others dim orange.
 3. No press before the timer expires -> `TIMEOUT`.
-4. **START** begins a new round, **RESET** returns to `IDLE`.
+4. A press while no timer is running (before START, or on the TIME UP screen) -> the player gets the floor
+   with a "false start" note.
+5. The answering player is shown for 5 s, then the base returns to `IDLE` by itself.
+6. **START** begins a new round, **RESET** returns to `IDLE`.
 
 See [docs/protocol.md](docs/protocol.md) and [docs/architecture.md](docs/architecture.md).

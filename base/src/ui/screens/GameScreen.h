@@ -9,6 +9,7 @@ struct ScreenModel {
   quiz::GameState state        = quiz::GameState::Idle;
   uint8_t         round        = 0;
   uint8_t         winner       = 0;
+  bool            falseStart   = false;  // winner pressed before the timer started
   uint32_t        remainingMs  = 0;
   uint32_t        answerTimeMs = 0;
   bool            masterOnline = false;
@@ -19,11 +20,11 @@ struct ScreenModel {
   } players[QuizConfig::MAX_PLAYERS];
 };
 
-// Portrait 320x480 main screen:
+// Landscape 480x320 main screen:
 //   header (title, round, master status)
-//   main panel coloured by game state (READY / countdown / winner / TIME UP)
-//   answer-time setting with - / + touch buttons
-//   four player tiles (colour, online, battery)
+//   left: main panel coloured by game state (READY / countdown / winner / TIME UP)
+//   right: four player tiles (colour, online, battery) in a 2x2 grid,
+//          answer-time setting with - / + touch buttons below them
 class GameScreen {
  public:
   using TimeChangeCallback = void (*)(int32_t deltaMs);
@@ -47,6 +48,7 @@ class GameScreen {
   lv_obj_t* m_title       = nullptr;
   lv_obj_t* m_big         = nullptr;
   lv_obj_t* m_sub         = nullptr;
+  lv_obj_t* m_note        = nullptr;  // small note under m_sub ("false start")
   lv_obj_t* m_bar         = nullptr;
   lv_obj_t* m_timeRow     = nullptr;
   lv_obj_t* m_timeLabel   = nullptr;

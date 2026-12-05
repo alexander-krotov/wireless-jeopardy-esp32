@@ -9,7 +9,7 @@ class Leds {
   enum class Mode : uint8_t {
     Off,     // idle / round over                 -> off
     Armed,   // timer running, press now          -> green
-    Buzzed,  // pressed, waiting for confirmation -> red fast blink
+    Buzzed,  // press sent, no ack from base yet  -> red fast blink
     Winner,  // this player buzzed first          -> red
     Lost,    // another player buzzed first       -> dim orange
     NoLink,  // no state from base for a while    -> blue slow blink

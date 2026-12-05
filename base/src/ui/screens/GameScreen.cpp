@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 
+#include "pins.h"
+
 using quiz::GameState;
 
 namespace {
@@ -76,8 +78,18 @@ void GameScreen::create(TimeChangeCallback onTimeChange) {
   lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
   lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
-  // ---- Header (y 0..44) ----
-  lv_obj_t* header = makeBox(scr, 0, 0, 320, 44, COLOR_HEADER, 0);
+  // Landscape 480x320:
+  //   header across the top (y 0..40)
+  //   left:  main state panel
+  //   right: 2x2 player tiles, answer-time setting below them
+  constexpr int HEADER_H = 40, M = 8;
+  constexpr int PANEL_X = M, PANEL_Y = HEADER_H + M, PANEL_W = 304, PANEL_H = LCD_HEIGHT - PANEL_Y - M;
+  constexpr int SIDE_X = PANEL_X + PANEL_W + M, SIDE_W = LCD_WIDTH - SIDE_X - M;
+  constexpr int TILE_GAP = 8, TILE_W = (SIDE_W - TILE_GAP) / 2, TILE_H = 84;
+  constexpr int TIME_Y = PANEL_Y + 2 * TILE_H + 2 * TILE_GAP, TIME_H = LCD_HEIGHT - TIME_Y - M;
+
+  // ---- Header ----
+  lv_obj_t* header = makeBox(scr, 0, 0, LCD_WIDTH, HEADER_H, COLOR_HEADER, 0);
   lv_obj_t* title  = makeLabel(header, &lv_font_montserrat_20, COLOR_TEXT);
   lv_label_set_text(title, "QUIZ");
   lv_obj_align(title, LV_ALIGN_LEFT_MID, 12, 0);
@@ -91,11 +103,11 @@ void GameScreen::create(TimeChangeCallback onTimeChange) {
   lv_label_set_text(m_masterLabel, "MASTER");
   lv_obj_center(m_masterLabel);
 
-  // ---- Main state panel (y 52..322) ----
-  m_panel = makeBox(scr, 10, 52, 300, 270, COLOR_IDLE, 18);
+  // ---- Main state panel ----
+  m_panel = makeBox(scr, PANEL_X, PANEL_Y, PANEL_W, PANEL_H, COLOR_IDLE, 18);
 
   m_title = makeLabel(m_panel, &lv_font_montserrat_28, COLOR_TEXT);
-  lv_obj_align(m_title, LV_ALIGN_TOP_MID, 0, 18);
+  lv_obj_align(m_title, LV_ALIGN_TOP_MID, 0, 14);
 
   m_big = makeLabel(m_panel, &lv_font_montserrat_48, COLOR_TEXT);
   lv_obj_set_size(m_big, BIG_W, BIG_H);
@@ -103,31 +115,37 @@ void GameScreen::create(TimeChangeCallback onTimeChange) {
   lv_obj_set_style_transform_pivot_x(m_big, BIG_W / 2, 0);
   lv_obj_set_style_transform_pivot_y(m_big, BIG_H / 2, 0);
   lv_obj_set_style_transform_zoom(m_big, BIG_ZOOM, 0);
-  lv_obj_align(m_big, LV_ALIGN_CENTER, 0, 0);
+  lv_obj_align(m_big, LV_ALIGN_CENTER, 0, -4);
 
   m_sub = makeLabel(m_panel, &lv_font_montserrat_20, COLOR_TEXT);
   lv_obj_align(m_sub, LV_ALIGN_BOTTOM_MID, 0, -38);
 
+  // Shares the space of the progress bar, which is hidden while answering.
+  m_note = makeLabel(m_panel, &lv_font_montserrat_14, COLOR_TEXT);
+  lv_label_set_text(m_note, "");
+  lv_obj_align(m_note, LV_ALIGN_BOTTOM_MID, 0, -14);
+
   m_bar = lv_bar_create(m_panel);
-  lv_obj_set_size(m_bar, 260, 12);
+  lv_obj_set_size(m_bar, PANEL_W - 40, 12);
   lv_obj_align(m_bar, LV_ALIGN_BOTTOM_MID, 0, -16);
   lv_bar_set_range(m_bar, 0, 1000);
   lv_obj_set_style_bg_color(m_bar, lv_color_hex(0x0D2E10), LV_PART_MAIN);
   lv_obj_set_style_bg_color(m_bar, lv_color_hex(0x76FF03), LV_PART_INDICATOR);
 
-  // ---- Answer time setting (y 330..380) ----
-  m_timeRow = makeBox(scr, 10, 330, 300, 52, COLOR_HEADER, 12);
-  lv_obj_t* minus = makeButton(m_timeRow, "-", -1000, onButton, this);
-  lv_obj_align(minus, LV_ALIGN_LEFT_MID, 4, 0);
-  lv_obj_t* plus = makeButton(m_timeRow, "+", 1000, onButton, this);
-  lv_obj_align(plus, LV_ALIGN_RIGHT_MID, -4, 0);
+  // ---- Answer time setting: label on top, - / + below ----
+  m_timeRow = makeBox(scr, SIDE_X, TIME_Y, SIDE_W, TIME_H, COLOR_HEADER, 12);
   m_timeLabel = makeLabel(m_timeRow, &lv_font_montserrat_20, COLOR_TEXT);
-  lv_obj_center(m_timeLabel);
+  lv_obj_align(m_timeLabel, LV_ALIGN_TOP_MID, 0, 6);
+  lv_obj_t* minus = makeButton(m_timeRow, "-", -1000, onButton, this);
+  lv_obj_align(minus, LV_ALIGN_BOTTOM_LEFT, 6, -6);
+  lv_obj_t* plus = makeButton(m_timeRow, "+", 1000, onButton, this);
+  lv_obj_align(plus, LV_ALIGN_BOTTOM_RIGHT, -6, -6);
 
-  // ---- Player tiles (y 390..470) ----
-  constexpr int TILE_W = 68, TILE_H = 82, GAP = 9, X0 = 10, Y0 = 390;
+  // ---- Player tiles, 2 x 2 ----
   for (uint8_t i = 0; i < QuizConfig::MAX_PLAYERS; i++) {
-    lv_obj_t* t = makeBox(scr, X0 + i * (TILE_W + GAP), Y0, TILE_W, TILE_H, COLOR_OFFLINE, 12);
+    int       x = SIDE_X + (i % 2) * (TILE_W + TILE_GAP);
+    int       y = PANEL_Y + (i / 2) * (TILE_H + TILE_GAP);
+    lv_obj_t* t = makeBox(scr, x, y, TILE_W, TILE_H, COLOR_OFFLINE, 12);
     lv_obj_set_style_border_color(t, lv_color_white(), 0);
     lv_obj_set_style_border_width(t, 0, 0);
     lv_obj_t* name = makeLabel(t, &lv_font_montserrat_28, COLOR_TEXT);
@@ -175,7 +193,8 @@ void GameScreen::update(const ScreenModel& m) {
 
 void GameScreen::updateMain(const ScreenModel& m) {
   const ScreenModel& p            = m_last;
-  bool               stateChanged = m_first || m.state != p.state || m.winner != p.winner;
+  bool               stateChanged =
+      m_first || m.state != p.state || m.winner != p.winner || m.falseStart != p.falseStart;
 
   if (stateChanged) {
     uint32_t bg = COLOR_IDLE;
@@ -209,6 +228,9 @@ void GameScreen::updateMain(const ScreenModel& m) {
     lv_obj_set_style_text_color(m_title, fg, 0);
     lv_obj_set_style_text_color(m_big, fg, 0);
     lv_obj_set_style_text_color(m_sub, fg, 0);
+    lv_obj_set_style_text_color(m_note, fg, 0);
+    bool falseStart = m.state == GameState::Answering && m.falseStart;
+    lv_label_set_text(m_note, falseStart ? "false start" : "");
     if (m.state == GameState::Running) lv_obj_clear_flag(m_bar, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(m_bar, LV_OBJ_FLAG_HIDDEN);
   }

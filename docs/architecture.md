@@ -2,25 +2,27 @@
 
 ## Base (`base/`)
 
-- `game/GameStateMachine` - IDLE / RUNNING / ANSWERING / TIMEOUT, answer timer, winner selection.
+- `game/GameStateMachine` - IDLE / RUNNING / ANSWERING / TIMEOUT, answer timer, judges every press
+  (win / false start / ignored) by when it happened.
 - `comm/ConsoleManager` - tracks player and master consoles (MAC, last seen, battery).
 - `ui/Display` - main screen (currently a Serial stub; LVGL screens go in `ui/screens/`).
-- `audio/` - optional buzzer / sounds.
+- `audio/Speaker` - ES8311 codec over I2S: non-blocking beeps (last 4 s of the countdown, time up).
 - `main.cpp` - glue: receive ESP-NOW -> update game -> broadcast state -> render.
 
 ## Player (`player/`)
 
-- Learns the game state from base STATE broadcasts.
-- Button press while RUNNING -> BUZZ with the reaction time measured on the console clock.
+- Sends every button press to the base (PRESS), whatever the game state; resends until acked.
+  The base alone decides: win, false start or ignored.
+- Uses base STATE broadcasts only to drive the LED.
 - Button on GPIO5 (active-low, pull-up), WS2812 on GPIO6.
-- LED: green = armed, red blinking = pressed / waiting, red = winner, dim orange = someone else won,
+- LED: green = armed, red blinking = press not yet acked by the base, red = winner, dim orange = someone else won,
   blue slow blink = no link to base.
 
 ## Master (`master/`)
 
 - START (GPIO5) / RESET (GPIO7) buttons, active-low with pull-ups -> MASTER_CMD.
-- WS2812 on GPIO6 mirrors the base state: dim white idle, green blinking running, yellow buzzed,
-  red blinking timeout, blue double flash no link.
+- WS2812 on GPIO6 is an activity light: off, with a short white flash after every frame sent
+  (START / RESET and pings).
 
 ## Shared (`shared/lib/`)
 
@@ -34,6 +36,6 @@
 ## Open points
 
 - Display driver and LVGL UI for the Waveshare board (`base/include/pins.h` pins are TODO).
-- Fairness: optionally wait a few ms after the first BUZZ and pick the lowest `reactionUs`.
+- Fairness: optionally wait a few ms after the first PRESS and pick the earliest press time (`ageUs` makes this possible).
 - Lock out a player who answered wrong for the rest of the question.
-- Unicast + pairing instead of broadcast.
+- Unicast for PING / MASTER_CMD as well (PRESS already goes unicast once the base is known).

@@ -17,6 +17,7 @@ static QueueHandle_t s_rxQueue = nullptr;
 static void pushPacket(const uint8_t* mac, const uint8_t* data, int len) {
   if (!s_rxQueue || len <= 0 || len > (int)sizeof(EspNowPacket::data)) return;
   EspNowPacket p;
+  p.rxUs = micros();
   memcpy(p.mac, mac, 6);
   p.len = (uint8_t)len;
   memcpy(p.data, data, len);
@@ -62,7 +63,9 @@ bool EspNowLink::sendBroadcast(const void* data, size_t len) { return sendTo(BRO
 
 bool EspNowLink::sendTo(const uint8_t mac[6], const void* data, size_t len) {
   if (!ensurePeer(mac)) return false;
-  return esp_now_send(mac, static_cast<const uint8_t*>(data), len) == ESP_OK;
+  if (esp_now_send(mac, static_cast<const uint8_t*>(data), len) != ESP_OK) return false;
+  m_txCount++;
+  return true;
 }
 
 bool EspNowLink::receive(EspNowPacket& out) {

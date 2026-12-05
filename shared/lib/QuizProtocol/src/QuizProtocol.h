@@ -8,7 +8,7 @@
 namespace quiz {
 
 constexpr uint16_t PROTOCOL_MAGIC   = 0x515A;  // "QZ"
-constexpr uint8_t  PROTOCOL_VERSION = 1;
+constexpr uint8_t  PROTOCOL_VERSION = 2;
 
 enum class Role : uint8_t {
   Base   = 0,
@@ -19,8 +19,9 @@ enum class Role : uint8_t {
 enum class MsgType : uint8_t {
   Ping      = 1,  // console -> base   alive + battery, every 5..10 s (random)
   State     = 2,  // base    -> all    current game state (broadcast)
-  Buzz      = 3,  // player  -> base   button pressed
+  Press     = 3,  // player  -> base   button pressed (any time; the base decides what it means)
   MasterCmd = 4,  // master  -> base   START / RESET
+  PressAck  = 5,  // base    -> player PRESS received, stop resending
 };
 
 enum class GameState : uint8_t {
@@ -68,10 +69,19 @@ struct __attribute__((packed)) StateMsg {
   uint32_t  remainingMs;  // remaining answer time while Running
 };
 
-struct __attribute__((packed)) BuzzMsg {
+// Sent on every button press regardless of game state, then resent until a
+// PRESS_ACK with the same pressId arrives. Copies share the pressId, so the
+// base evaluates each physical press once.
+struct __attribute__((packed)) PressMsg {
   Header   hdr;
-  uint8_t  roundId;     // round the player is answering
-  uint32_t reactionUs;  // console clock: time from seeing Running to the press
+  uint16_t pressId;  // per-console press counter, random start at boot
+  uint32_t ageUs;    // time from the button edge to sending this copy
+};
+
+struct __attribute__((packed)) PressAckMsg {
+  Header   hdr;
+  uint8_t  playerId;
+  uint16_t pressId;
 };
 
 struct __attribute__((packed)) MasterCmdMsg {

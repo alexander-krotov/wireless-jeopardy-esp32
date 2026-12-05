@@ -19,10 +19,15 @@ static RgbLed     g_led(PIN_STATUS_LED);
 static Battery    g_battery(PIN_BATTERY_ADC, BATTERY_DIVIDER);
 static Pinger     g_pinger(g_link, g_battery, Role::Master, 0);
 
-static GameState g_state       = GameState::Idle;
-static uint8_t   g_winner      = 0;
-static uint32_t  g_lastStateMs = 0;
-static bool      g_haveState   = false;
+// Activity LED: off, with a short flash after every frame sent (commands and pings).
+static constexpr uint32_t TX_FLASH_MS    = 50;
+static constexpr uint32_t TX_FLASH_COLOR = RgbLed::WHITE;
+static uint32_t           g_seenTxCount  = 0;
+static uint32_t           g_flashSinceMs = 0;
+static bool               g_flashing     = false;
+
+static GameState g_state  = GameState::Idle;
+static uint8_t   g_winner = 0;
 
 static void sendCommand(MasterCommand cmd) {
   MasterCmdMsg m{};
@@ -40,26 +45,19 @@ static void handlePacket(const EspNowPacket& p) {
   if (m.state != g_state || m.winnerId != g_winner) {
     Serial.printf("base: %s winner=%u\n", toString(m.state), m.winnerId);
   }
-  g_state       = m.state;
-  g_winner      = m.winnerId;
-  g_lastStateMs = millis();
-  g_haveState   = true;
+  g_state  = m.state;
+  g_winner = m.winnerId;
 }
 
-// Status LED (WS2812):
-//   dim white = idle, green blinking = timer running, yellow = a player buzzed,
-//   red slow blink = time out, blue double flash = no link to base.
 static void updateLed() {
-  using P = RgbLed::Pattern;
-  if (!g_haveState || millis() - g_lastStateMs > QuizConfig::BASE_LINK_TIMEOUT_MS) {
-    g_led.set(RgbLed::BLUE, P::DoubleFlash);
-  } else {
-    switch (g_state) {
-      case GameState::Idle:      g_led.set(0x202020); break;
-      case GameState::Running:   g_led.set(RgbLed::GREEN, P::BlinkFast); break;
-      case GameState::Answering: g_led.set(RgbLed::YELLOW); break;
-      case GameState::Timeout:   g_led.set(RgbLed::RED, P::BlinkSlow); break;
-    }
+  if (g_link.txCount() != g_seenTxCount) {
+    g_seenTxCount  = g_link.txCount();
+    g_flashSinceMs = millis();
+    g_flashing     = true;
+    g_led.set(TX_FLASH_COLOR);
+  } else if (g_flashing && millis() - g_flashSinceMs >= TX_FLASH_MS) {
+    g_flashing = false;
+    g_led.off();
   }
   g_led.update();
 }

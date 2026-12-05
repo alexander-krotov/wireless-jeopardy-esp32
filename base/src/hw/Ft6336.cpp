@@ -28,7 +28,7 @@ bool Ft6336::read(uint16_t& x, uint16_t& y) {
   if ((d[0] & 0x0F) == 0) return false;
   uint16_t rx = ((d[1] & 0x0F) << 8) | d[2];
   uint16_t ry = ((d[3] & 0x0F) << 8) | d[4];
-  if (rx >= LCD_WIDTH || ry >= LCD_HEIGHT) return false;
+  if (rx >= LCD_PANEL_WIDTH || ry >= LCD_PANEL_HEIGHT) return false;
   x = rx;
   y = ry;
   return true;

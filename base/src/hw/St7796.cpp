@@ -25,7 +25,7 @@ bool St7796::begin(DoneCallback onDone, void* ctx) {
   bus.miso_io_num     = PIN_LCD_MISO;
   bus.quadwp_io_num   = -1;
   bus.quadhd_io_num   = -1;
-  bus.max_transfer_sz = LCD_WIDTH * 60 * 2;
+  bus.max_transfer_sz = LCD_PANEL_HEIGHT * 60 * 2;  // longest line in any rotation
   esp_err_t err       = spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO);
   if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
     Serial.printf("[lcd] SPI bus init failed: %s\n", esp_err_to_name(err));
@@ -53,7 +53,14 @@ bool St7796::begin(DoneCallback onDone, void* ctx) {
   delay(20);
   command(0x11);  // sleep out
   delay(100);
-  const uint8_t madctl = 0x48;  // BGR + mirror X -> portrait 320x480
+  // MADCTL (BGR set): MX mirror, MY mirror, MV swap rows/columns.
+  static const uint8_t MADCTL[4] = {
+      0x48,  // 0: MX       -> portrait 320x480
+      0x28,  // 1: MV       -> landscape 480x320
+      0x88,  // 2: MY       -> portrait, upside down
+      0xE8,  // 3: MX|MY|MV -> landscape, upside down
+  };
+  const uint8_t madctl = MADCTL[LCD_ROTATION & 3];
   const uint8_t colmod = 0x55;  // RGB565
   command(0x36, &madctl, 1);
   command(0x3A, &colmod, 1);

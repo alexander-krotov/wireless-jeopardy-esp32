@@ -36,8 +36,13 @@ void touchCb(lv_indev_drv_t*, lv_indev_data_t* data) {
   static uint16_t lastX = 0, lastY = 0;
   uint16_t        x, y;
   if (s_touch.read(x, y)) {
-    lastX       = x;
-    lastY       = y;
+    // Native portrait touch frame -> rotated UI frame (matches St7796 MADCTL).
+    switch (LCD_ROTATION & 3) {
+      case 0: lastX = x;                        lastY = y;                         break;
+      case 1: lastX = y;                        lastY = LCD_PANEL_WIDTH - 1 - x;   break;
+      case 2: lastX = LCD_PANEL_WIDTH - 1 - x;  lastY = LCD_PANEL_HEIGHT - 1 - y;  break;
+      case 3: lastX = LCD_PANEL_HEIGHT - 1 - y; lastY = x;                         break;
+    }
     data->state = LV_INDEV_STATE_PR;
   } else {
     data->state = LV_INDEV_STATE_REL;
@@ -100,6 +105,7 @@ void Display::render(const GameStateMachine& game, const ConsoleManager& console
   m.state        = game.state();
   m.round        = game.roundId();
   m.winner       = game.winner();
+  m.falseStart   = game.falseStart();
   m.remainingMs  = game.remainingMs();
   m.answerTimeMs = game.answerTimeMs();
   m.masterOnline = consoles.isMasterOnline();

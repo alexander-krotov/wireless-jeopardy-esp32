@@ -5,6 +5,7 @@
 struct EspNowPacket {
   uint8_t mac[6];
   uint8_t len;
+  uint32_t rxUs;     // micros() when the frame arrived (before queueing)
   uint8_t data[64];  // our messages are small; ESP-NOW max is 250
 };
 
@@ -21,10 +22,14 @@ class EspNowLink {
   // Non-blocking. Returns true and fills `out` if a frame was waiting.
   bool receive(EspNowPacket& out);
 
+  // Number of frames handed to the radio so far (e.g. to flash an activity LED).
+  uint32_t txCount() const { return m_txCount; }
+
   static void macToString(const uint8_t mac[6], char out[18]);
   static void printOwnMac();
 
  private:
   bool ensurePeer(const uint8_t mac[6]);
-  uint8_t m_channel = 1;
+  uint8_t  m_channel = 1;
+  uint32_t m_txCount = 0;
 };

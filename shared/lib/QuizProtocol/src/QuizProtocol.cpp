@@ -17,7 +17,8 @@ size_t expectedSize(MsgType type) {
   switch (type) {
     case MsgType::Ping:      return sizeof(PingMsg);
     case MsgType::State:     return sizeof(StateMsg);
-    case MsgType::Buzz:      return sizeof(BuzzMsg);
+    case MsgType::Press:     return sizeof(PressMsg);
+    case MsgType::PressAck:  return sizeof(PressAckMsg);
     case MsgType::MasterCmd: return sizeof(MasterCmdMsg);
   }
   return 0;
@@ -45,7 +46,8 @@ const char* toString(MsgType t) {
   switch (t) {
     case MsgType::Ping:      return "PING";
     case MsgType::State:     return "STATE";
-    case MsgType::Buzz:      return "BUZZ";
+    case MsgType::Press:     return "PRESS";
+    case MsgType::PressAck:  return "PRESS_ACK";
     case MsgType::MasterCmd: return "MASTER_CMD";
   }
   return "?";

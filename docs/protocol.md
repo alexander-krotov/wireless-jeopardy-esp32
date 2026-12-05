@@ -16,11 +16,14 @@ starting with a common header. Every node uses the same Wi-Fi channel (`QuizConf
 
 ## Messages
 
+Protocol version 2.
+
 | Type       | Direction        | Payload                                   | When                              |
 |------------|------------------|-------------------------------------------|-----------------------------------|
 | PING       | console -> base  | batteryPercent, batteryMv, flags, uptimeS | at boot (0-1 s), then random 5-10 s |
 | STATE      | base -> all      | state, roundId, winnerId, remainingMs     | on change + every 250 ms          |
-| BUZZ       | player -> base   | roundId, reactionUs                       | on press while RUNNING (+retries) |
+| PRESS      | player -> base   | pressId, ageUs                            | on every button press, any state; resent until acked |
+| PRESS_ACK  | base -> player   | playerId, pressId                         | for every PRESS copy received     |
 | MASTER_CMD | master -> base   | START / RESET                             | on button press                   |
 
 ## PING (liveness + battery)
@@ -37,22 +40,54 @@ starting with a common header. Every node uses the same Wi-Fi channel (`QuizConf
 - The base marks a console offline after `CONSOLE_TIMEOUT_MS` (25 s) without any packet.
 - Consoles consider the base lost after `BASE_LINK_TIMEOUT_MS` (1.5 s) without STATE.
 
+## PRESS (player button)
+
+Player consoles do not look at the game state before sending: every press is sent at once and
+the base alone decides what it means. This keeps the console simple and removes the
+dependency on the console having received the latest STATE.
+
+| Field   | Type   | Notes                                                                 |
+|---------|--------|-----------------------------------------------------------------------|
+| pressId | uint16 | per-console press counter; random start at boot                       |
+| ageUs   | uint32 | console clock: time from the button edge to sending this copy         |
+
+- The console sends the first copy immediately, then resends every 15 ms (at most 8 copies)
+  until a PRESS_ACK with the same `pressId` arrives.
+- Copies go unicast to the base MAC once the console has heard the base (ESP-NOW link-level
+  ACK + retransmissions), broadcast before that.
+- The base acks every copy, but evaluates each `pressId` only once (duplicate copies ignored).
+- The base reconstructs the press time on its own clock: `pressedAt = rxTime - ageUs`
+  (`rxTime` is taken in the receive callback). Presses are judged by when they happened:
+  a press that happened before the current state began is ignored.
+
+## Base rules for a press
+
+| Base state | Result                                                                  |
+|------------|-------------------------------------------------------------------------|
+| RUNNING    | first press wins -> ANSWERING                                           |
+| IDLE       | false start -> ANSWERING, "false start" shown under the player number    |
+| TIMEOUT    | ignored for the first 500 ms (late press), then false start             |
+| ANSWERING  | ignored                                                                 |
+
+- ANSWERING lasts 5 s, then the base returns to IDLE by itself (START / RESET still work earlier).
+
 ## Sequence
 
 ```
-Master        Base                     Player n
-  |--START----->|                          |
-  |             |--STATE(RUNNING,r)------->|  green LED on, start reaction clock
-  |             |                          |<- button
-  |             |<-------BUZZ(r, us)-------|
-  |             |--STATE(ANSWERING,win=n)->|  red LED on (winner)
-  |<--STATE-----|                          |
-  |--RESET----->|--STATE(IDLE)------------>|
+Master        Base                       Player n
+  |--START----->|                            |
+  |             |--STATE(RUNNING,r)--------->|  green LED
+  |             |                            |<- button
+  |             |<-------PRESS(id, age)------|  (resent every 15 ms until acked)
+  |             |--PRESS_ACK(n, id)--------->|
+  |             |--STATE(ANSWERING,win=n)--->|  red LED (winner)
+  |<--STATE-----|                            |
+  |             |   ... 5 s or RESET ...     |
+  |             |--STATE(IDLE)-------------->|
 ```
 
 ## Reliability
 
 - Base re-broadcasts STATE periodically, so lost packets are repaired within 250 ms.
-- Players resend BUZZ up to 3 times (20 ms apart) until the state leaves RUNNING.
-- `roundId` lets the base ignore late buzzes from a previous round.
-- TODO: learn the base MAC and switch console -> base traffic to unicast (ESP-NOW ACKs).
+- PRESS is resent until acknowledged (see above); unicast adds ESP-NOW link-level retries.
+- TODO: unicast PING and MASTER_CMD as well.
