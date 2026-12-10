@@ -13,6 +13,8 @@ struct ScreenModel {
   uint32_t        remainingMs  = 0;
   uint32_t        answerTimeMs = 0;
   bool            masterOnline = false;
+  uint8_t         masterBattery = quiz::BATTERY_PERCENT_UNKNOWN;
+  bool            masterLowBatt = false;
   struct Player {
     bool    online  = false;
     uint8_t battery = quiz::BATTERY_PERCENT_UNKNOWN;
@@ -21,7 +23,7 @@ struct ScreenModel {
 };
 
 // Landscape 480x320 main screen:
-//   header (title, round, master status)
+//   header (title, round, master status + battery)
 //   left: main panel coloured by game state (READY / countdown / winner / TIME UP)
 //   right: four player tiles (colour, online, battery) in a 2x2 grid,
 //          answer-time setting with - / + touch buttons below them

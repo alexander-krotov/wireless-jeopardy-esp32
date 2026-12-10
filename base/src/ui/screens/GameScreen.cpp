@@ -97,7 +97,7 @@ void GameScreen::create(TimeChangeCallback onTimeChange) {
   m_roundLabel = makeLabel(header, &lv_font_montserrat_14, COLOR_MUTED);
   lv_obj_align(m_roundLabel, LV_ALIGN_CENTER, -10, 0);
 
-  m_masterChip = makeBox(header, 0, 0, 96, 28, COLOR_OFFLINE, 14);
+  m_masterChip = makeBox(header, 0, 0, 124, 28, COLOR_OFFLINE, 14);
   lv_obj_align(m_masterChip, LV_ALIGN_RIGHT_MID, -8, 0);
   m_masterLabel = makeLabel(m_masterChip, &lv_font_montserrat_14, COLOR_TEXT);
   lv_label_set_text(m_masterLabel, "MASTER");
@@ -172,8 +172,12 @@ void GameScreen::update(const ScreenModel& m) {
     if (m.round) lv_label_set_text_fmt(m_roundLabel, "Round %u", m.round);
     else lv_label_set_text(m_roundLabel, "");
   }
-  if (m_first || m.masterOnline != p.masterOnline) {
+  if (m_first || m.masterOnline != p.masterOnline || m.masterBattery != p.masterBattery ||
+      m.masterLowBatt != p.masterLowBatt) {
     lv_obj_set_style_bg_color(m_masterChip, lv_color_hex(m.masterOnline ? 0x2E7D32 : COLOR_OFFLINE), 0);
+    if (!m.masterOnline || m.masterBattery == quiz::BATTERY_PERCENT_UNKNOWN) lv_label_set_text(m_masterLabel, "MASTER");
+    else lv_label_set_text_fmt(m_masterLabel, "MASTER %s%u%%", m.masterLowBatt ? "! " : "", m.masterBattery);
+    lv_obj_center(m_masterLabel);
   }
   if (m_first || m.answerTimeMs != p.answerTimeMs) {
     lv_label_set_text_fmt(m_timeLabel, "Time: %lu s", (unsigned long)(m.answerTimeMs / 1000));

@@ -108,7 +108,9 @@ void Display::render(const GameStateMachine& game, const ConsoleManager& console
   m.falseStart   = game.falseStart();
   m.remainingMs  = game.remainingMs();
   m.answerTimeMs = game.answerTimeMs();
-  m.masterOnline = consoles.isMasterOnline();
+  m.masterOnline  = consoles.isMasterOnline();
+  m.masterBattery = consoles.master().batteryPercent;
+  m.masterLowBatt = consoles.master().flags & quiz::PING_FLAG_LOW_BATT;
   for (uint8_t i = 1; i <= QuizConfig::MAX_PLAYERS; i++) {
     auto& p   = m.players[i - 1];
     p.online  = consoles.isPlayerOnline(i);
