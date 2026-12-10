@@ -72,6 +72,9 @@ void GameStateMachine::update() {
   if (m_state == GameState::Running && inState >= m_answerTimeMs) {
     setState(GameState::Timeout);
     Serial.println("[game] time out");
+  } else if (m_state == GameState::Timeout && inState >= TIMEOUT_DISPLAY_MS) {
+    Serial.println("[game] time up display over");
+    reset();
   } else if (m_state == GameState::Answering && inState >= ANSWER_DISPLAY_MS) {
     Serial.println("[game] answer display over");
     reset();

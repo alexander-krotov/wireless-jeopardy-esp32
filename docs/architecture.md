@@ -6,7 +6,7 @@
   (win / false start / ignored) by when it happened.
 - `comm/ConsoleManager` - tracks player and master consoles (MAC, last seen, battery).
 - `ui/Display` - main screen (currently a Serial stub; LVGL screens go in `ui/screens/`).
-- `audio/Speaker` - ES8311 codec over I2S: non-blocking beeps (last 4 s of the countdown, time up).
+- `audio/Speaker` - ES8311 codec over I2S: non-blocking beeps (last 2 s of the countdown, longer one at time up).
 - `main.cpp` - glue: receive ESP-NOW -> update game -> broadcast state -> render.
 
 ## Player (`player/`)

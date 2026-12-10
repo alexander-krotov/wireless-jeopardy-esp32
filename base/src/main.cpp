@@ -23,9 +23,9 @@ static Preferences      g_prefs;
 static constexpr uint32_t MIN_ANSWER_TIME_MS = 3000;
 static constexpr uint32_t MAX_ANSWER_TIME_MS = 60000;
 
-// Countdown beeps: a short beep as each of the last seconds appears on screen,
-// a slightly longer, lower one when the time runs out.
-static constexpr uint32_t COUNTDOWN_BEEP_SECONDS = 4;
+// Countdown beeps: a short beep as each of the last 2 seconds appears on screen,
+// then a longer, lower one when the time runs out (3 beeps in total).
+static constexpr uint32_t COUNTDOWN_BEEP_SECONDS = 2;
 static constexpr uint16_t TICK_BEEP_HZ           = 1500;
 static constexpr uint16_t TICK_BEEP_MS           = 100;
 static constexpr uint16_t TIMEOUT_BEEP_HZ        = 1000;

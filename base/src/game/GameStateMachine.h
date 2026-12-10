@@ -6,7 +6,7 @@
 // Game flow:
 //   IDLE --START--> RUNNING --first press--> ANSWERING --5 s--> IDLE
 //    |                 |
-//    |                 +----time out----> TIMEOUT
+//    |                 +----time out----> TIMEOUT --4 s--> IDLE
 //    +--press (false start)--> ANSWERING
 //   A press in IDLE or TIMEOUT (no timer running) is a false start: the player
 //   still gets the floor, but falseStart() is set.
@@ -20,6 +20,8 @@ class GameStateMachine {
  public:
   // How long the answering player is shown before returning to IDLE.
   static constexpr uint32_t ANSWER_DISPLAY_MS = 5000;
+  // How long TIME UP is shown before returning to IDLE by itself.
+  static constexpr uint32_t TIMEOUT_DISPLAY_MS = 4000;
   // Presses right after a time out are late presses, not false starts: ignore them.
   static constexpr uint32_t TIMEOUT_GRACE_MS = 500;
 
