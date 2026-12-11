@@ -9,9 +9,11 @@
 // base: until the base is found, for a few seconds after a press, while this
 // player has the floor, and while the link is in doubt. Otherwise the radio is
 // in modem sleep and link liveness comes from the link-level ACKs of the
-// unicast pings. Sending never waits for the radio, so presses are not delayed.
+// unicast pings (see BaseLink). Sending never waits for the radio, so presses
+// are not delayed.
 #include <Arduino.h>
 
+#include "BaseLink.h"
 #include "Battery.h"
 #include "Button.h"
 #include "EspNowLink.h"
@@ -33,9 +35,6 @@ static constexpr uint8_t  PRESS_MAX_SENDS = 8;
 
 // Keep the receiver fully on this long after a press (ack + who won).
 static constexpr uint32_t LISTEN_AFTER_PRESS_MS = 3000;
-// With the receiver asleep the base is heard only through ping ACKs: allow
-// two missed pings before calling the link lost.
-static constexpr uint32_t SLEEP_LINK_TIMEOUT_MS = 2 * QuizConfig::PING_INTERVAL_MAX_MS + 5000;
 
 static constexpr uint32_t CPU_MHZ = 80;  // lowest clock WiFi works with
 
@@ -44,19 +43,14 @@ static Button     g_button(PIN_BUZZER_BUTTON, true, QuizConfig::BUTTON_DEBOUNCE_
 static Leds       g_leds(PIN_STATUS_LED);
 static Battery    g_battery(PIN_BATTERY_ADC, BATTERY_DIVIDER);
 static Pinger     g_pinger(g_link, g_battery, Role::Player, PLAYER_ID);
+static BaseLink   g_base(g_link);
 
-// Base address and last known state (LED only).
-static uint8_t   g_baseMac[6]  = {};
-static bool      g_haveBase    = false;
-static GameState g_state       = GameState::Idle;
-static uint8_t   g_winner      = 0;
-static uint32_t  g_lastBaseMs  = 0;   // last sign of the base: a packet from it or an ACK by it
+// Last known game state (LED only).
+static GameState g_state  = GameState::Idle;
+static uint8_t   g_winner = 0;
 
-// Receiver power.
-static uint32_t g_listenSinceMs  = 0;      // when the receiver was last switched fully on
-static bool     g_deliveryFailed = false;  // a unicast to the base was not acknowledged
-static bool     g_pressedOnce    = false;
-static uint32_t g_lastPressMs    = 0;
+static bool     g_pressedOnce = false;
+static uint32_t g_lastPressMs = 0;
 
 // The press waiting for an ack.
 static uint16_t g_pressId     = 0;
@@ -64,41 +58,13 @@ static uint32_t g_pressedAtUs = 0;
 static uint8_t  g_sendsLeft   = 0;
 static uint32_t g_lastSendMs  = 0;
 
-static bool baseLinked() {
-  if (!g_haveBase) return false;
-  uint32_t now = millis();
-  if (now - g_lastBaseMs > SLEEP_LINK_TIMEOUT_MS) return false;
-  // Receiver fully on: the base's STATE broadcasts (every 250 ms) must be heard.
-  if (g_link.listenAlways()) {
-    uint32_t heardMs = min(now - g_lastBaseMs, now - g_listenSinceMs);
-    if (heardMs > QuizConfig::BASE_LINK_TIMEOUT_MS) return false;
-  }
-  return true;
-}
-
-static void noteBaseAlive() {
-  g_lastBaseMs     = millis();
-  g_deliveryFailed = false;
-}
-
+// Besides what BaseLink itself needs: hear the ack and the winner after a press.
 static bool needListen() {
-  if (!g_haveBase || g_deliveryFailed || !baseLinked()) return true;
   if (g_sendsLeft > 0) return true;
   if (g_pressedOnce && millis() - g_lastPressMs < LISTEN_AFTER_PRESS_MS) return true;
   // Holding the floor: the red LED must go off when the base leaves ANSWERING.
   if (g_state == GameState::Answering && g_winner == PLAYER_ID) return true;
   return false;
-}
-
-static void updateRadioPower() {
-  bool want = needListen();
-  if (want == g_link.listenAlways()) return;
-  if (!g_link.setListenAlways(want)) {
-    Serial.println("radio power change FAILED");
-    return;
-  }
-  if (want) g_listenSinceMs = millis();
-  Serial.printf("radio: %s\n", want ? "listening" : "power save");
 }
 
 static void sendPress() {
@@ -107,7 +73,7 @@ static void sendPress() {
   m.pressId = g_pressId;
   m.ageUs   = micros() - g_pressedAtUs;
   // Unicast gets ESP-NOW's link-level ACK + retransmissions; broadcast until the base is known.
-  if (baseLinked()) g_link.sendTo(g_baseMac, &m, sizeof m);
+  if (g_base.linked()) g_link.sendTo(g_base.mac(), &m, sizeof m);
   else g_link.sendBroadcast(&m, sizeof m);
   g_lastSendMs = millis();
   g_sendsLeft--;
@@ -117,9 +83,7 @@ static void handlePacket(const EspNowPacket& p) {
   const Header* h = validate(p.data, p.len);
   if (!h || h->senderRole != Role::Base) return;
 
-  memcpy(g_baseMac, p.mac, 6);
-  g_haveBase = true;
-  noteBaseAlive();
+  g_base.onBasePacket(p.mac);
 
   if (h->type == MsgType::State) {
     StateMsg m;
@@ -133,18 +97,8 @@ static void handlePacket(const EspNowPacket& p) {
   }
 }
 
-static void handleSendResult(const EspNowSendResult& r) {
-  if (!g_haveBase || memcmp(r.mac, g_baseMac, 6) != 0) return;
-  if (r.ok) {
-    noteBaseAlive();
-  } else if (!g_deliveryFailed) {
-    g_deliveryFailed = true;  // listen until the base is heard again
-    Serial.println("base did not ACK");
-  }
-}
-
 static void updateLeds() {
-  if (!baseLinked()) {
+  if (!g_base.linked()) {
     g_leds.setMode(Leds::Mode::NoLink);
   } else if (g_sendsLeft > 0) {
     g_leds.setMode(Leds::Mode::Buzzed);  // press not acknowledged yet
@@ -175,7 +129,7 @@ void setup() {
   g_leds.begin();
   g_battery.begin();
   if (!g_link.begin(QuizConfig::WIFI_CHANNEL)) Serial.println("ESP-NOW init FAILED");
-  g_listenSinceMs = millis();  // the receiver starts fully on
+  g_base.begin();
   EspNowLink::printOwnMac();
 
   // TEST: blink green for 3 s to show setup reached this point.
@@ -201,15 +155,15 @@ void loop() {
   EspNowPacket p;
   while (g_link.receive(p)) handlePacket(p);
   EspNowSendResult r;
-  while (g_link.sendResult(r)) handleSendResult(r);
+  while (g_link.sendResult(r)) g_base.onSendResult(r);
 
   if (g_sendsLeft > 0 && millis() - g_lastSendMs >= PRESS_RESEND_MS) sendPress();
 
   // Unicast pings once the base is known: their ACKs keep the link alive while the receiver sleeps.
-  g_pinger.setTarget(g_haveBase ? g_baseMac : nullptr);
+  g_pinger.setTarget(g_base.mac());
   g_pinger.update();
 
-  updateRadioPower();
+  g_base.updateRadio(needListen());
   updateLeds();
   g_leds.update();
 

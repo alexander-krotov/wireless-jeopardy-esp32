@@ -24,6 +24,8 @@
 
 - START (GPIO5) / RESET (GPIO7) buttons, active-low with pull-ups -> MASTER_CMD.
 - WS2812 on GPIO6: green blink for 3 s at startup, then off.
+- Power: CPU at 80 MHz, `loop()` yields 1 ms; the receiver is fully on only until the base is found
+  (or the link is in doubt), modem sleep otherwise.
 
 ## Shared (`shared/lib/`)
 
@@ -31,7 +33,8 @@
 - `EspNowLink` - ESP-NOW init on a fixed channel (forces 2.4 GHz on the dual-band C5), queued RX.
 - `Button` - debounced button that timestamps the first edge.
 - `QuizConfig` - channel, timings, player count.
-- `ConsoleCommon` - `Battery` (ADC measurement) and `Pinger` (random 5-10 s PING with battery status), used by player and master.
+- `ConsoleCommon` - `Battery` (ADC measurement), `Pinger` (random 5-10 s PING with battery status) and `BaseLink`
+  (base MAC, link liveness, receiver power save), used by player and master.
 - `ConsoleCommon/RgbLed` - WS2812 indicator with blink patterns (uses core 3.x `rgbLedWrite`).
 
 ## Open points
@@ -39,4 +42,3 @@
 - Display driver and LVGL UI for the Waveshare board (`base/include/pins.h` pins are TODO).
 - Fairness: optionally wait a few ms after the first PRESS and pick the earliest press time (`ageUs` makes this possible).
 - Lock out a player who answered wrong for the rest of the question.
-- Unicast for MASTER_CMD and the master's PING as well (player PRESS and PING already go unicast once the base is known).
