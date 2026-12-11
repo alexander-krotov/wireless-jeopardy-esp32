@@ -16,6 +16,10 @@ class Pinger {
   void update();  // call every loop
   void sendNow();
 
+  // Send pings unicast to this MAC (nullptr = broadcast, the default). Unicast
+  // frames get a link-level ACK, reported through EspNowLink::sendResult().
+  void setTarget(const uint8_t* mac);
+
  private:
   void scheduleNext(uint32_t minMs, uint32_t maxMs);
 
@@ -25,4 +29,6 @@ class Pinger {
   uint8_t     m_id;
   uint32_t    m_lastMs     = 0;
   uint32_t    m_intervalMs = 0;
+  uint8_t     m_target[6]  = {};
+  bool        m_unicast    = false;
 };

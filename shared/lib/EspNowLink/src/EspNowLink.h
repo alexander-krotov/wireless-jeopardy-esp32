@@ -9,6 +9,13 @@ struct EspNowPacket {
   uint8_t data[64];  // our messages are small; ESP-NOW max is 250
 };
 
+// Outcome of one unicast frame: ok = the peer's radio acknowledged it
+// (after ESP-NOW's own retransmissions). Broadcasts have no outcome.
+struct EspNowSendResult {
+  uint8_t mac[6];
+  bool    ok;
+};
+
 // Minimal ESP-NOW transport. The receive callback runs in the WiFi task, so
 // frames are queued there and consumed from loop() via receive().
 class EspNowLink {
@@ -22,6 +29,15 @@ class EspNowLink {
   // Non-blocking. Returns true and fills `out` if a frame was waiting.
   bool receive(EspNowPacket& out);
 
+  // Non-blocking. Returns true and fills `out` if a unicast delivery outcome was waiting.
+  bool sendResult(EspNowSendResult& out);
+
+  // Receiver power. true (default after begin): the receiver is always on.
+  // false: modem sleep, the receiver wakes only for a short window each
+  // second. Sending works immediately in both modes.
+  bool setListenAlways(bool on);
+  bool listenAlways() const { return m_listenAlways; }
+
   // Number of frames handed to the radio so far (e.g. to flash an activity LED).
   uint32_t txCount() const { return m_txCount; }
 
@@ -32,4 +48,5 @@ class EspNowLink {
   bool ensurePeer(const uint8_t mac[6]);
   uint8_t  m_channel = 1;
   uint32_t m_txCount = 0;
+  bool     m_listenAlways = true;
 };

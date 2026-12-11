@@ -15,6 +15,11 @@ void Pinger::scheduleNext(uint32_t minMs, uint32_t maxMs) {
   m_intervalMs = minMs + esp_random() % (maxMs - minMs + 1);
 }
 
+void Pinger::setTarget(const uint8_t* mac) {
+  m_unicast = mac != nullptr;
+  if (mac) memcpy(m_target, mac, 6);
+}
+
 void Pinger::update() {
   if (millis() - m_lastMs >= m_intervalMs) sendNow();
 }
@@ -28,7 +33,8 @@ void Pinger::sendNow() {
   m.batteryMv      = m_battery.known() ? m_battery.millivolts() : BATTERY_MV_UNKNOWN;
   m.flags          = (m_battery.isCharging() ? PING_FLAG_CHARGING : 0) | (m_battery.isLow() ? PING_FLAG_LOW_BATT : 0);
   m.uptimeS        = millis() / 1000;
-  m_link.sendBroadcast(&m, sizeof m);  // TODO: unicast to the base MAC once learned
+  if (m_unicast) m_link.sendTo(m_target, &m, sizeof m);
+  else m_link.sendBroadcast(&m, sizeof m);
 
   scheduleNext(QuizConfig::PING_INTERVAL_MIN_MS, QuizConfig::PING_INTERVAL_MAX_MS);
 }

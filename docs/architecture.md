@@ -14,6 +14,8 @@
 - Sends every button press to the base (PRESS), whatever the game state; resends until acked.
   The base alone decides: win, false start or ignored.
 - Uses base STATE broadcasts only to drive the LED.
+- Power: CPU at 80 MHz, `loop()` yields 1 ms; receiver in modem sleep unless the console needs
+  to hear the base (see `docs/protocol.md`, Player power).
 - Button on GPIO5 (active-low, pull-up), WS2812 on GPIO6.
 - LED: off = this player does not have the floor (timer state is not shown), blue fast blink = press not yet
   acked by the base, red = winner, blue slow blink = no link to base.
@@ -37,4 +39,4 @@
 - Display driver and LVGL UI for the Waveshare board (`base/include/pins.h` pins are TODO).
 - Fairness: optionally wait a few ms after the first PRESS and pick the earliest press time (`ageUs` makes this possible).
 - Lock out a player who answered wrong for the rest of the question.
-- Unicast for PING / MASTER_CMD as well (PRESS already goes unicast once the base is known).
+- Unicast for MASTER_CMD and the master's PING as well (player PRESS and PING already go unicast once the base is known).

@@ -13,6 +13,14 @@ const uint8_t EspNowLink::BROADCAST_MAC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
 // Frames are copied out of the WiFi-task callback into this queue and
 // drained from loop() via receive().
 static QueueHandle_t s_rxQueue = nullptr;
+// Unicast delivery outcomes, from the WiFi-task send callback, drained via sendResult().
+static QueueHandle_t s_txResultQueue = nullptr;
+
+// Power save (setListenAlways(false)): the receiver wakes for WAKE_WINDOW_MS
+// every WAKE_INTERVAL_MS. Nothing relies on hearing anything in that window.
+static constexpr uint16_t WAKE_INTERVAL_MS = 1000;
+static constexpr uint16_t WAKE_WINDOW_MS   = 10;
+static constexpr uint16_t WAKE_WINDOW_MAX  = 65535;  // ESP-NOW default: always awake
 
 static void pushPacket(const uint8_t* mac, const uint8_t* data, int len) {
   if (!s_rxQueue || len <= 0 || len > (int)sizeof(EspNowPacket::data)) return;
@@ -32,9 +40,28 @@ static void onRecv(const esp_now_recv_info_t* info, const uint8_t* data, int len
 static void onRecv(const uint8_t* mac, const uint8_t* data, int len) { pushPacket(mac, data, len); }
 #endif
 
+static void pushSendResult(const uint8_t* mac, bool ok) {
+  if (!s_txResultQueue || !mac || memcmp(mac, EspNowLink::BROADCAST_MAC, 6) == 0) return;
+  EspNowSendResult r;
+  memcpy(r.mac, mac, 6);
+  r.ok = ok;
+  xQueueSend(s_txResultQueue, &r, 0);  // drop if full
+}
+
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 5, 0)
+static void onSent(const esp_now_send_info_t* info, esp_now_send_status_t status) {
+  pushSendResult(info->des_addr, status == ESP_NOW_SEND_SUCCESS);
+}
+#else
+static void onSent(const uint8_t* mac, esp_now_send_status_t status) {
+  pushSendResult(mac, status == ESP_NOW_SEND_SUCCESS);
+}
+#endif
+
 bool EspNowLink::begin(uint8_t channel) {
   m_channel = channel;
   if (!s_rxQueue) s_rxQueue = xQueueCreate(16, sizeof(EspNowPacket));
+  if (!s_txResultQueue) s_txResultQueue = xQueueCreate(8, sizeof(EspNowSendResult));
 
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
@@ -46,7 +73,21 @@ bool EspNowLink::begin(uint8_t channel) {
 
   if (esp_now_init() != ESP_OK) return false;
   esp_now_register_recv_cb(onRecv);
+  esp_now_register_send_cb(onSent);
   return ensurePeer(BROADCAST_MAC);
+}
+
+bool EspNowLink::setListenAlways(bool on) {
+  if (on == m_listenAlways) return true;
+  if (!on) {
+    // Modem sleep while not connected to an AP (needs ESP_WIFI_STA_DISCONNECTED_PM_ENABLE,
+    // which the Arduino core's prebuilt libraries have).
+    if (esp_wifi_set_ps(WIFI_PS_MIN_MODEM) != ESP_OK) return false;
+    if (esp_wifi_connectionless_module_set_wake_interval(WAKE_INTERVAL_MS) != ESP_OK) return false;
+  }
+  if (esp_now_set_wake_window(on ? WAKE_WINDOW_MAX : WAKE_WINDOW_MS) != ESP_OK) return false;
+  m_listenAlways = on;
+  return true;
 }
 
 bool EspNowLink::ensurePeer(const uint8_t mac[6]) {
@@ -70,6 +111,10 @@ bool EspNowLink::sendTo(const uint8_t mac[6], const void* data, size_t len) {
 
 bool EspNowLink::receive(EspNowPacket& out) {
   return s_rxQueue && xQueueReceive(s_rxQueue, &out, 0) == pdTRUE;
+}
+
+bool EspNowLink::sendResult(EspNowSendResult& out) {
+  return s_txResultQueue && xQueueReceive(s_txResultQueue, &out, 0) == pdTRUE;
 }
 
 void EspNowLink::macToString(const uint8_t mac[6], char out[18]) {

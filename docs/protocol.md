@@ -38,7 +38,11 @@ Protocol version 2.
 - Interval is random in `[PING_INTERVAL_MIN_MS, PING_INTERVAL_MAX_MS]` (5-10 s) so
   consoles don't transmit in lock-step.
 - The base marks a console offline after `CONSOLE_TIMEOUT_MS` (25 s) without any packet.
-- Consoles consider the base lost after `BASE_LINK_TIMEOUT_MS` (1.5 s) without STATE.
+- Player consoles send PING unicast to the base once they know its MAC; the ESP-NOW link-level
+  ACK tells them the base is alive while their receiver sleeps (see Player power below).
+  The master still broadcasts PING.
+- Consoles consider the base lost after `BASE_LINK_TIMEOUT_MS` (1.5 s) without STATE while
+  their receiver is fully on.
 
 ## PRESS (player button)
 
@@ -90,4 +94,12 @@ Master        Base                       Player n
 
 - Base re-broadcasts STATE periodically, so lost packets are repaired within 250 ms.
 - PRESS is resent until acknowledged (see above); unicast adds ESP-NOW link-level retries.
-- TODO: unicast PING and MASTER_CMD as well.
+- TODO: unicast MASTER_CMD and the master's PING as well.
+
+## Player power
+
+A player's receiver is fully on only while it needs to hear the base: until the base is found,
+for 3 s after a press, while that player holds the floor (ANSWERING with its id), and after a
+unicast to the base went unacknowledged. Otherwise the radio is in modem sleep (wakes 10 ms
+per second) and the base counts as alive while ping ACKs keep arriving (link lost after 25 s
+without one). Sending never waits for the radio, so PRESS is not delayed.
