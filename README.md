@@ -1,10 +1,13 @@
 # Jeopardy-style Quiz Buzzer System
 
-| Device            | Hardware                               | Firmware   | Count |
-|-------------------|----------------------------------------|------------|-------|
-| Base module       | Waveshare ESP32-C5-Touch-LCD-3.5       | `base/`    | 1     |
-| Player console    | LilyGO Mini D1 Plus (ESP32-C3)         | `player/`  | 4     |
-| Quiz master       | LilyGO Mini D1 Plus (ESP32-C3)         | `master/`  | 1     |
+| Device         | Hardware                                    | Firmware  | Count |
+|----------------|---------------------------------------------|-----------|-------|
+| Base module    | [Waveshare ESP32-C5-Touch-LCD-3.5][base-hw] | `base/`   | 1     |
+| Player console | [LilyGO Mini D1 Plus (ESP32-C3)][mini-hw]   | `player/` | 4     |
+| Quiz master    | [LilyGO Mini D1 Plus (ESP32-C3)][mini-hw]   | `master/` | 1     |
+
+[base-hw]: https://www.waveshare.com/esp32-c5-touch-lcd-3.5.htm
+[mini-hw]: https://lilygo.cc/products/t-oi-plus?variant=42306652143797
 
 All devices talk over **ESP-NOW** on a fixed 2.4 GHz channel (`shared/lib/QuizConfig`).
 
