@@ -26,22 +26,26 @@ struct ScreenModel {
 //   header (title, round, master status + battery)
 //   left: main panel coloured by game state (READY / countdown / winner / TIME UP)
 //   right: four player tiles (colour, online, battery) in a 2x2 grid,
-//          answer-time setting with - / + touch buttons below them
+//          settings button below them
 class GameScreen {
  public:
-  using TimeChangeCallback = void (*)(int32_t deltaMs);
+  using SettingsCallback = void (*)(void* ctx);
 
-  void create(TimeChangeCallback onTimeChange);
+  void create(SettingsCallback onSettings, void* ctx);
   void update(const ScreenModel& m);
+  lv_obj_t* screen() const { return m_scr; }
 
   static lv_color_t playerColor(uint8_t playerId);
 
  private:
   void updateMain(const ScreenModel& m);
   void updateTiles(const ScreenModel& m);
-  static void onButton(lv_event_t* e);
+  static void onSettingsButton(lv_event_t* e);
 
-  TimeChangeCallback m_onTimeChange = nullptr;
+  SettingsCallback m_onSettings = nullptr;
+  void*            m_ctx        = nullptr;
+
+  lv_obj_t* m_scr         = nullptr;
 
   lv_obj_t* m_roundLabel  = nullptr;
   lv_obj_t* m_masterChip  = nullptr;
@@ -52,8 +56,7 @@ class GameScreen {
   lv_obj_t* m_sub         = nullptr;
   lv_obj_t* m_note        = nullptr;  // small note under m_sub ("false start")
   lv_obj_t* m_bar         = nullptr;
-  lv_obj_t* m_timeRow     = nullptr;
-  lv_obj_t* m_timeLabel   = nullptr;
+  lv_obj_t* m_settingsBtn = nullptr;
   lv_obj_t* m_tiles[QuizConfig::MAX_PLAYERS]      = {};
   lv_obj_t* m_tileBattery[QuizConfig::MAX_PLAYERS] = {};
 

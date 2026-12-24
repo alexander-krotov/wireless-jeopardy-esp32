@@ -52,7 +52,7 @@ void touchCb(lv_indev_drv_t*, lv_indev_data_t* data) {
 }
 }  // namespace
 
-bool Display::begin(GameScreen::TimeChangeCallback onTimeChange) {
+bool Display::begin(SettingsScreen::TimeChangeCallback onTimeChange) {
   if (!s_io.begin(Wire)) {
     Serial.println("[display] IO expander (CH32V003) not responding");
     return false;
@@ -88,7 +88,9 @@ bool Display::begin(GameScreen::TimeChangeCallback onTimeChange) {
     lv_indev_drv_register(&s_indevDrv);
   }
 
-  m_screen.create(onTimeChange);
+  m_screen.create(showSettings, this);
+  m_settings.create(onTimeChange, showGame, this);
+  lv_scr_load(m_screen.screen());
   lv_refr_now(nullptr);
   s_io.setBacklight(100);
 
@@ -118,7 +120,14 @@ void Display::render(const GameStateMachine& game, const ConsoleManager& console
     p.lowBatt = consoles.player(i).flags & quiz::PING_FLAG_LOW_BATT;
   }
   m_screen.update(m);
+  m_settings.update(m.answerTimeMs);
+  // A round started from the master console: get back to the game.
+  if (m.state == quiz::GameState::Running && lv_scr_act() == m_settings.screen()) lv_scr_load(m_screen.screen());
 }
+
+void Display::showSettings(void* ctx) { lv_scr_load(static_cast<Display*>(ctx)->m_settings.screen()); }
+
+void Display::showGame(void* ctx) { lv_scr_load(static_cast<Display*>(ctx)->m_screen.screen()); }
 
 void Display::update() {
   if (m_ok) lv_timer_handler();

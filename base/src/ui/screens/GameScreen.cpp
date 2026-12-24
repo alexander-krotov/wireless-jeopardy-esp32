@@ -2,20 +2,14 @@
 
 #include <Arduino.h>
 
+#include "Widgets.h"
 #include "pins.h"
 
 using quiz::GameState;
 
-namespace {
-constexpr uint32_t COLOR_BG      = 0x0B1622;
-constexpr uint32_t COLOR_HEADER  = 0x15283A;
-constexpr uint32_t COLOR_IDLE    = 0x1F3B57;
-constexpr uint32_t COLOR_RUNNING = 0x1B5E20;
-constexpr uint32_t COLOR_TIMEOUT = 0x7F1D1D;
-constexpr uint32_t COLOR_OFFLINE = 0x37424D;
-constexpr uint32_t COLOR_TEXT    = 0xFFFFFF;
-constexpr uint32_t COLOR_MUTED   = 0x9FB3C8;
+using namespace ui;
 
+namespace {
 constexpr uint32_t PLAYER_COLORS[QuizConfig::MAX_PLAYERS] = {
     0xE53935,  // P1 red
     0x1E88E5,  // P2 blue
@@ -33,37 +27,6 @@ lv_color_t textOn(uint32_t bg) {
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? lv_color_black() : lv_color_white();
 }
 
-lv_obj_t* makeLabel(lv_obj_t* parent, const lv_font_t* font, uint32_t color) {
-  lv_obj_t* l = lv_label_create(parent);
-  lv_obj_set_style_text_font(l, font, 0);
-  lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
-  return l;
-}
-
-lv_obj_t* makeButton(lv_obj_t* parent, const char* text, intptr_t delta, lv_event_cb_t cb, void* user) {
-  lv_obj_t* b = lv_btn_create(parent);
-  lv_obj_set_size(b, 64, 44);
-  lv_obj_set_style_radius(b, 10, 0);
-  lv_obj_set_style_bg_color(b, lv_color_hex(0x2E4A66), 0);
-  lv_obj_set_user_data(b, (void*)delta);
-  lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, user);
-  lv_obj_t* l = makeLabel(b, &lv_font_montserrat_28, COLOR_TEXT);
-  lv_label_set_text(l, text);
-  lv_obj_center(l);
-  return b;
-}
-
-lv_obj_t* makeBox(lv_obj_t* parent, int x, int y, int w, int h, uint32_t color, int radius) {
-  lv_obj_t* o = lv_obj_create(parent);
-  lv_obj_remove_style_all(o);
-  lv_obj_set_pos(o, x, y);
-  lv_obj_set_size(o, w, h);
-  lv_obj_set_style_bg_color(o, lv_color_hex(color), 0);
-  lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
-  lv_obj_set_style_radius(o, radius, 0);
-  lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-  return o;
-}
 }  // namespace
 
 lv_color_t GameScreen::playerColor(uint8_t id) {
@@ -71,22 +34,21 @@ lv_color_t GameScreen::playerColor(uint8_t id) {
   return lv_color_hex(PLAYER_COLORS[id - 1]);
 }
 
-void GameScreen::create(TimeChangeCallback onTimeChange) {
-  m_onTimeChange = onTimeChange;
-  lv_obj_t* scr  = lv_scr_act();
-  lv_obj_set_style_bg_color(scr, lv_color_hex(COLOR_BG), 0);
-  lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
-  lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+void GameScreen::create(SettingsCallback onSettings, void* ctx) {
+  m_onSettings = onSettings;
+  m_ctx        = ctx;
+  m_scr        = makeScreen();
+  lv_obj_t* scr = m_scr;
 
   // Landscape 480x320:
   //   header across the top (y 0..40)
   //   left:  main state panel
-  //   right: 2x2 player tiles, answer-time setting below them
-  constexpr int HEADER_H = 40, M = 8;
+  //   right: 2x2 player tiles, settings button below them
+  constexpr int M = 8;
   constexpr int PANEL_X = M, PANEL_Y = HEADER_H + M, PANEL_W = 304, PANEL_H = LCD_HEIGHT - PANEL_Y - M;
   constexpr int SIDE_X = PANEL_X + PANEL_W + M, SIDE_W = LCD_WIDTH - SIDE_X - M;
   constexpr int TILE_GAP = 8, TILE_W = (SIDE_W - TILE_GAP) / 2, TILE_H = 84;
-  constexpr int TIME_Y = PANEL_Y + 2 * TILE_H + 2 * TILE_GAP, TIME_H = LCD_HEIGHT - TIME_Y - M;
+  constexpr int SET_Y = PANEL_Y + 2 * TILE_H + 2 * TILE_GAP, SET_H = LCD_HEIGHT - SET_Y - M;
 
   // ---- Header ----
   lv_obj_t* header = makeBox(scr, 0, 0, LCD_WIDTH, HEADER_H, COLOR_HEADER, 0);
@@ -132,14 +94,11 @@ void GameScreen::create(TimeChangeCallback onTimeChange) {
   lv_obj_set_style_bg_color(m_bar, lv_color_hex(0x0D2E10), LV_PART_MAIN);
   lv_obj_set_style_bg_color(m_bar, lv_color_hex(0x76FF03), LV_PART_INDICATOR);
 
-  // ---- Answer time setting: label on top, - / + below ----
-  m_timeRow = makeBox(scr, SIDE_X, TIME_Y, SIDE_W, TIME_H, COLOR_HEADER, 12);
-  m_timeLabel = makeLabel(m_timeRow, &lv_font_montserrat_20, COLOR_TEXT);
-  lv_obj_align(m_timeLabel, LV_ALIGN_TOP_MID, 0, 6);
-  lv_obj_t* minus = makeButton(m_timeRow, "-", -1000, onButton, this);
-  lv_obj_align(minus, LV_ALIGN_BOTTOM_LEFT, 6, -6);
-  lv_obj_t* plus = makeButton(m_timeRow, "+", 1000, onButton, this);
-  lv_obj_align(plus, LV_ALIGN_BOTTOM_RIGHT, -6, -6);
+  // ---- Settings button ----
+  m_settingsBtn = makeButton(scr, LV_SYMBOL_SETTINGS "  Settings", SIDE_W, SET_H, &lv_font_montserrat_20,
+                             onSettingsButton, this);
+  lv_obj_set_pos(m_settingsBtn, SIDE_X, SET_Y);
+  lv_obj_set_style_radius(m_settingsBtn, 12, 0);
 
   // ---- Player tiles, 2 x 2 ----
   for (uint8_t i = 0; i < QuizConfig::MAX_PLAYERS; i++) {
@@ -159,10 +118,9 @@ void GameScreen::create(TimeChangeCallback onTimeChange) {
   m_first = true;
 }
 
-void GameScreen::onButton(lv_event_t* e) {
-  auto*    self  = static_cast<GameScreen*>(lv_event_get_user_data(e));
-  intptr_t delta = (intptr_t)lv_obj_get_user_data(lv_event_get_target(e));
-  if (self->m_onTimeChange) self->m_onTimeChange((int32_t)delta);
+void GameScreen::onSettingsButton(lv_event_t* e) {
+  auto* self = static_cast<GameScreen*>(lv_event_get_user_data(e));
+  if (self->m_onSettings) self->m_onSettings(self->m_ctx);
 }
 
 void GameScreen::update(const ScreenModel& m) {
@@ -179,13 +137,10 @@ void GameScreen::update(const ScreenModel& m) {
     else lv_label_set_text_fmt(m_masterLabel, "MASTER %s%u%%", m.masterLowBatt ? "! " : "", m.masterBattery);
     lv_obj_center(m_masterLabel);
   }
-  if (m_first || m.answerTimeMs != p.answerTimeMs) {
-    lv_label_set_text_fmt(m_timeLabel, "Time: %lu s", (unsigned long)(m.answerTimeMs / 1000));
-  }
   if (m_first || m.state != p.state) {
-    // Answer time can only be changed between rounds.
-    if (m.state == GameState::Running) lv_obj_add_flag(m_timeRow, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_clear_flag(m_timeRow, LV_OBJ_FLAG_HIDDEN);
+    // Settings can only be changed between rounds.
+    if (m.state == GameState::Running) lv_obj_add_flag(m_settingsBtn, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_clear_flag(m_settingsBtn, LV_OBJ_FLAG_HIDDEN);
   }
 
   updateMain(m);
