@@ -9,7 +9,27 @@
 - `comm/ConsoleManager` - tracks player and master consoles (MAC, last seen, battery).
 - `ui/Display` - LVGL on the ST7796 touch panel: game screen and settings screen (`ui/screens/`).
 - `audio/Speaker` - ES8311 codec over I2S: non-blocking beeps (timer start, countdown, longer one at time up).
-- `main.cpp` - glue: receive ESP-NOW -> update game -> broadcast state -> render.
+- `lamp/WizLamp` - WiZ smart lamp on the base's WiFi access point (see below).
+- `main.cpp` - glue: receive ESP-NOW -> update game -> broadcast state -> render -> lamp colour.
+
+### WiFi access point and WiZ lamp
+
+- The base runs a WiFi access point, SSID `Jeopardy`, password `buzzbuzz` (constants in `main.cpp`),
+  next to ESP-NOW (`EspNowLink::startAccessPoint`). It must share the ESP-NOW channel (`QuizConfig::WIFI_CHANNEL`,
+  2.4 GHz only); ESP-NOW keeps using the station interface and its MAC, so the consoles see no change.
+  Clients get 192.168.4.x by DHCP; the base is 192.168.4.1.
+- Devices joining / leaving the access point are logged (`[wifi]` lines).
+- The lamp is put on the network with the WiZ app: join the phone to `Jeopardy` and pick that network when
+  adding the lamp. "Allow local communication" (WiZ app, security settings) must stay on (default).
+- Control uses the lamp's local UDP JSON protocol on port 38899 (not officially documented; see pywizlight):
+  - search: `getSystemConfig` broadcast every 5 s while any device is on the access point; the reply gives
+    the lamp's MAC, module and firmware. A lamp that stops answering for ~16 s is logged as lost.
+  - colour: `setPilot` with `state`, `r`, `g`, `b`, `dimming`; off: `setPilot` with `"state":false`.
+    Fire-and-forget, each command sent once more 150 ms later in case a packet is lost.
+- Behaviour: when a lamp is found, a colour test shows each player's colour for 1 s. Then the lamp shows the
+  answering player's colour while their number is on screen and is off otherwise. Lamp colours
+  (`LAMP_COLORS` in `main.cpp`) are saturated versions of the screen's player colours.
+- Only one lamp is supported: with several lamps answering, control would jump between them.
 
 ## Player (`player/`)
 
@@ -32,7 +52,8 @@
 ## Shared (`shared/lib/`)
 
 - `QuizProtocol` - wire format (single source of truth).
-- `EspNowLink` - ESP-NOW init on a fixed channel (forces 2.4 GHz on the dual-band C5), queued RX.
+- `EspNowLink` - ESP-NOW init on a fixed channel (forces 2.4 GHz on the dual-band C5), queued RX; optional
+  WiFi access point on the same channel.
 - `Button` - debounced button that timestamps the first edge.
 - `QuizConfig` - channel, timings, player count.
 - `ConsoleCommon` - `Battery` (ADC measurement), `Pinger` (random 5-10 s PING with battery status) and `BaseLink`
@@ -41,6 +62,5 @@
 
 ## Open points
 
-- Display driver and LVGL UI for the Waveshare board (`base/include/pins.h` pins are TODO).
 - Fairness: optionally wait a few ms after the first PRESS and pick the earliest press time (`ageUs` makes this possible).
 - Lock out a player who answered wrong for the rest of the question.
