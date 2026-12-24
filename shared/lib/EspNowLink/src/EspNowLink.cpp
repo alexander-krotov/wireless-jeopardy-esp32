@@ -77,6 +77,17 @@ bool EspNowLink::begin(uint8_t channel) {
   return ensurePeer(BROADCAST_MAC);
 }
 
+bool EspNowLink::startAccessPoint(const char* ssid, const char* password) {
+  if (!WiFi.mode(WIFI_AP_STA)) return false;
+  if (!WiFi.softAP(ssid, password, m_channel)) return false;
+  // Keep the radio where the consoles are, whatever the mode switch did.
+#if defined(SOC_WIFI_SUPPORT_5G) && SOC_WIFI_SUPPORT_5G && ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 4, 0)
+  esp_wifi_set_band_mode(WIFI_BAND_MODE_2G_ONLY);
+#endif
+  esp_wifi_set_channel(m_channel, WIFI_SECOND_CHAN_NONE);
+  return true;
+}
+
 bool EspNowLink::setListenAlways(bool on) {
   if (on == m_listenAlways) return true;
   if (!on) {

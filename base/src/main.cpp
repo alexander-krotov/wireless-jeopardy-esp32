@@ -1,5 +1,6 @@
 // Base module firmware: game logic, main display, ESP-NOW hub.
 #include <Arduino.h>
+#include <WiFi.h>
 
 #include "EspNowLink.h"
 #include "QuizConfig.h"
@@ -7,6 +8,7 @@
 #include "audio/Speaker.h"
 #include "comm/ConsoleManager.h"
 #include "game/GameStateMachine.h"
+#include "lamp/WizLamp.h"
 #include "settings/Settings.h"
 #include "ui/Display.h"
 
@@ -19,6 +21,11 @@ static Display          g_display;
 static Speaker          g_speaker;
 static uint32_t         g_lastBroadcastMs = 0;
 static Settings         g_settings;
+static WizLamp          g_lamp;
+
+// WiFi access point run by the base (on the ESP-NOW channel).
+static constexpr const char* AP_SSID     = "Jeopardy";
+static constexpr const char* AP_PASSWORD = "buzzbuzz";
 
 // Short, high beep when the timer starts (if enabled in settings).
 static constexpr uint16_t START_BEEP_HZ          = 2500;
@@ -83,6 +90,82 @@ static void updateSounds() {
     g_speaker.beep(ANSWER_BEEP_HZ, ANSWER_BEEP_MS);
   }
   lastState = s;
+}
+
+// Lamp colour per player, as on screen (P1 red, P2 blue, P3 yellow, P4 purple),
+// but fully saturated: the screen's softer shades look washed out on the lamp.
+static constexpr uint8_t LAMP_COLORS[QuizConfig::MAX_PLAYERS][3] = {
+    {255, 0, 0},    // P1 red
+    {0, 0, 255},    // P2 blue
+    {255, 170, 0},  // P3 yellow (less green than 255,255,0, which looks green-white)
+    {150, 0, 255},  // P4 purple
+};
+
+// When the lamp joins: a colour test, each player's colour for 1 s.
+static constexpr uint32_t LAMP_TEST_STEP_MS = 1000;
+
+static void setLampPlayerColor(uint8_t playerId) {
+  const uint8_t* c = LAMP_COLORS[playerId - 1];
+  g_lamp.setColor(c[0], c[1], c[2]);
+}
+
+// Runs the colour test; returns true while it is running.
+static bool runLampTest(bool justFound) {
+  static uint8_t  step   = 0;  // player colour being shown, 0 = no test
+  static uint32_t stepMs = 0;
+  if (justFound) {
+    Serial.println("[lamp] colour test");
+    step   = 0;
+    stepMs = millis() - LAMP_TEST_STEP_MS;
+  } else if (!step) {
+    return false;
+  }
+  if (!g_lamp.found()) {
+    step = 0;
+    return false;
+  }
+  if (millis() - stepMs < LAMP_TEST_STEP_MS) return true;
+  stepMs = millis();
+  if (step == QuizConfig::MAX_PLAYERS) {
+    step = 0;
+    Serial.println("[lamp] colour test done");
+    return false;
+  }
+  step++;
+  setLampPlayerColor(step);
+  return true;
+}
+
+// The lamp shows the answering player's colour while their number is on
+// screen, and is off otherwise.
+static void updateLamp() {
+  static uint8_t lastWinner = 0;
+  static bool    lastFound  = false;
+  static bool    synced     = false;  // lamp shows what the game wants
+
+  bool found     = g_lamp.found();
+  bool justFound = found && !lastFound;
+  lastFound      = found;
+  if (runLampTest(justFound)) {
+    synced = false;
+    return;
+  }
+  if (!found) {
+    synced = false;
+    return;
+  }
+
+  uint8_t winner = g_game.state() == GameState::Answering ? g_game.winner() : 0;
+  if (synced && winner == lastWinner) return;
+  if (winner >= 1 && winner <= QuizConfig::MAX_PLAYERS) {
+    setLampPlayerColor(winner);
+    Serial.printf("[lamp] P%u colour\n", winner);
+  } else {
+    g_lamp.off();
+    Serial.println("[lamp] off");
+  }
+  lastWinner = winner;
+  synced     = true;
 }
 
 // Last pressId seen per player: resent copies of a press are acked again but
@@ -153,6 +236,12 @@ void setup() {
   // After the display: it brings up the shared I2C bus and the amplifier power.
   if (!g_speaker.begin(Wire)) Serial.println("Speaker init FAILED");
   if (!g_link.begin(QuizConfig::WIFI_CHANNEL)) Serial.println("ESP-NOW init FAILED");
+  if (g_link.startAccessPoint(AP_SSID, AP_PASSWORD)) {
+    Serial.printf("WiFi AP \"%s\" up, IP %s\n", AP_SSID, WiFi.softAPIP().toString().c_str());
+    g_lamp.begin();
+  } else {
+    Serial.println("WiFi AP start FAILED");
+  }
   EspNowLink::printOwnMac();
 }
 
@@ -162,6 +251,8 @@ void loop() {
 
   g_game.update();
   updateSounds();
+  g_lamp.update();
+  updateLamp();
 
   if (g_game.consumeChanged() || millis() - g_lastBroadcastMs >= QuizConfig::STATE_BROADCAST_INTERVAL_MS)
     broadcastState();

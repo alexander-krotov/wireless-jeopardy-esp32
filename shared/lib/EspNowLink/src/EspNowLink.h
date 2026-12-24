@@ -23,6 +23,9 @@ class EspNowLink {
   static const uint8_t BROADCAST_MAC[6];
 
   bool begin(uint8_t channel);
+  // Also run a WiFi access point (call after begin). It shares the ESP-NOW
+  // channel; ESP-NOW keeps using the station interface and its MAC.
+  bool startAccessPoint(const char* ssid, const char* password);
   bool sendBroadcast(const void* data, size_t len);
   bool sendTo(const uint8_t mac[6], const void* data, size_t len);
 
