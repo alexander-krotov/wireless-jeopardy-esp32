@@ -35,6 +35,21 @@ void GameStateMachine::reset() {
 GameStateMachine::PressResult GameStateMachine::press(uint8_t playerId, uint32_t pressedAtUs) {
   if (playerId < 1 || playerId > QuizConfig::MAX_PLAYERS) return PressResult::Ignored;
 
+  if (playerId == HANDICAP_PLAYER && m_handicapMs) {
+    if (m_delayedPress) return PressResult::Ignored;  // the first press is already waiting
+    // Only a press that would count now is worth delaying.
+    int32_t sinceStateUs = (int32_t)(pressedAtUs - m_stateSinceUs);
+    if (m_state == GameState::Answering || sinceStateUs < 0) return PressResult::Ignored;
+    if (m_state == GameState::Timeout && sinceStateUs < (int32_t)(TIMEOUT_GRACE_MS * 1000)) return PressResult::Ignored;
+    m_delayedPress = true;
+    m_delayedAtUs  = pressedAtUs;
+    Serial.printf("[game] player %u press delayed by handicap %lu ms\n", playerId, (unsigned long)m_handicapMs);
+    return PressResult::Delayed;
+  }
+  return judge(playerId, pressedAtUs);
+}
+
+GameStateMachine::PressResult GameStateMachine::judge(uint8_t playerId, uint32_t pressedAtUs) {
   // Signed difference: how long after the current state began the press happened.
   int32_t sinceStateUs = (int32_t)(pressedAtUs - m_stateSinceUs);
   // Pressed before this state began (copy delayed in the air or in a queue):
@@ -68,6 +83,11 @@ GameStateMachine::PressResult GameStateMachine::press(uint8_t playerId, uint32_t
 }
 
 void GameStateMachine::update() {
+  if (m_delayedPress && micros() - m_delayedAtUs >= m_handicapMs * 1000) {
+    m_delayedPress = false;
+    judge(HANDICAP_PLAYER, m_delayedAtUs);
+  }
+
   uint32_t inState = millis() - m_stateSinceMs;
   if (m_state == GameState::Running && inState >= m_answerTimeMs) {
     setState(GameState::Timeout);
@@ -94,6 +114,10 @@ bool GameStateMachine::consumeChanged() {
 }
 
 void GameStateMachine::setState(GameState s) {
+  if (m_delayedPress) {
+    m_delayedPress = false;
+    Serial.printf("[game] player %u delayed press dropped\n", HANDICAP_PLAYER);
+  }
   m_state        = s;
   m_stateSinceMs = millis();
   m_stateSinceUs = micros();

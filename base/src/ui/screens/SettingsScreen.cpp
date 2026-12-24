@@ -6,8 +6,8 @@
 using namespace ui;
 
 namespace {
-constexpr int M = 8, ROW_H = 64, ROW_GAP = 8;
-constexpr int BTN_W = 64, BTN_H = 48, VALUE_W = 80;
+constexpr int M = 8, ROW_H = 56, ROW_GAP = 6;
+constexpr int BTN_W = 64, BTN_H = 44, VALUE_W = 80;
 }  // namespace
 
 void SettingsScreen::create(const SettingsActions& actions, BackCallback onBack, void* ctx) {
@@ -36,6 +36,7 @@ void SettingsScreen::create(const SettingsActions& actions, BackCallback onBack,
   lv_obj_add_event_cb(m_startBeep, onStartBeepSwitch, LV_EVENT_VALUE_CHANGED, this);
 
   m_countdownValue = makeStepper(makeRow(2, "Countdown beeps"), onCountdownButton, 1);
+  m_handicapValue  = makeStepper(makeRow(3, "P1 handicap"), onHandicapButton, 500);
 
   m_first = true;
 }
@@ -77,6 +78,11 @@ void SettingsScreen::update(const SettingsModel& m) {
     if (m.countdownBeeps) lv_label_set_text_fmt(m_countdownValue, "%u", m.countdownBeeps);
     else lv_label_set_text(m_countdownValue, "off");
   }
+  if (m_first || m.handicapMs != m_last.handicapMs) {
+    if (m.handicapMs) lv_label_set_text_fmt(m_handicapValue, "%lu.%lu s", (unsigned long)(m.handicapMs / 1000),
+                                            (unsigned long)(m.handicapMs % 1000 / 100));
+    else lv_label_set_text(m_handicapValue, "off");
+  }
   m_last  = m;
   m_first = false;
 }
@@ -92,6 +98,11 @@ void SettingsScreen::onTimeButton(lv_event_t* e) {
 void SettingsScreen::onCountdownButton(lv_event_t* e) {
   auto* self = static_cast<SettingsScreen*>(lv_event_get_user_data(e));
   if (self->m_actions.changeCountdownBeeps) self->m_actions.changeCountdownBeeps(stepOf(e));
+}
+
+void SettingsScreen::onHandicapButton(lv_event_t* e) {
+  auto* self = static_cast<SettingsScreen*>(lv_event_get_user_data(e));
+  if (self->m_actions.changeHandicap) self->m_actions.changeHandicap(stepOf(e));
 }
 
 void SettingsScreen::onStartBeepSwitch(lv_event_t* e) {

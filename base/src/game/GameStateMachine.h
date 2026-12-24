@@ -14,6 +14,10 @@
 //   restart the timer) or ANSWERING (the player number stays on screen until it
 //   returns to IDLE by itself) is ignored. RESET always -> IDLE.
 //
+// Handicap: P1's presses take effect only after a configurable delay. Meanwhile
+// the others can buzz as normal; if anything changes the state before the delay
+// is over (another player wins, time out, START / RESET), P1's press is dropped.
+//
 // Players send every press; this class alone decides what a press means.
 // Presses are judged by when they happened (base clock), not when they arrived.
 class GameStateMachine {
@@ -25,7 +29,10 @@ class GameStateMachine {
   // Presses right after a time out are late presses, not false starts: ignore them.
   static constexpr uint32_t TIMEOUT_GRACE_MS = 500;
 
-  enum class PressResult : uint8_t { Ignored, Won, FalseStart };
+  // Player whose presses are delayed by the handicap.
+  static constexpr uint8_t HANDICAP_PLAYER = 1;
+
+  enum class PressResult : uint8_t { Ignored, Won, FalseStart, Delayed };
 
   void begin(uint32_t answerTimeMs);
 
@@ -42,18 +49,24 @@ class GameStateMachine {
   uint32_t remainingMs() const;
   uint32_t answerTimeMs() const { return m_answerTimeMs; }
   void     setAnswerTimeMs(uint32_t ms) { m_answerTimeMs = ms; }
+  uint32_t handicapMs() const { return m_handicapMs; }
+  void     setHandicapMs(uint32_t ms) { m_handicapMs = ms; }
 
   // True once after every state change (triggers broadcast / redraw).
   bool consumeChanged();
 
  private:
-  void setState(quiz::GameState s);
+  void        setState(quiz::GameState s);
+  PressResult judge(uint8_t playerId, uint32_t pressedAtUs);
 
   quiz::GameState m_state        = quiz::GameState::Idle;
   uint8_t         m_round        = 0;
   uint8_t         m_winner       = 0;
   bool            m_falseStart   = false;
   uint32_t        m_answerTimeMs = 0;
+  uint32_t        m_handicapMs   = 0;
+  bool            m_delayedPress = false;  // handicap player's press waiting out the delay
+  uint32_t        m_delayedAtUs  = 0;      // when that press happened
   uint32_t        m_stateSinceMs = 0;  // when the current state began
   uint32_t        m_stateSinceUs = 0;
   bool            m_changed      = true;

@@ -10,6 +10,7 @@ void Settings::begin() {
                                MIN_ANSWER_TIME_MS, MAX_ANSWER_TIME_MS);
   m_startBeep      = m_prefs.getBool("startBeep", true);
   m_countdownBeeps = min<uint8_t>(m_prefs.getUChar("cdBeeps", 3), MAX_COUNTDOWN_BEEPS);
+  m_handicapMs     = min<uint32_t>(m_prefs.getUInt("handicapMs", 0), MAX_HANDICAP_MS);
 }
 
 void Settings::setAnswerTimeMs(int32_t ms) {
@@ -28,4 +29,10 @@ void Settings::setCountdownBeeps(int32_t n) {
   m_countdownBeeps = (uint8_t)constrain(n, (int32_t)0, (int32_t)MAX_COUNTDOWN_BEEPS);
   m_prefs.putUChar("cdBeeps", m_countdownBeeps);
   Serial.printf("[settings] countdown beeps %u\n", m_countdownBeeps);
+}
+
+void Settings::setHandicapMs(int32_t ms) {
+  m_handicapMs = (uint32_t)constrain(ms, (int32_t)0, (int32_t)MAX_HANDICAP_MS);
+  m_prefs.putUInt("handicapMs", m_handicapMs);
+  Serial.printf("[settings] P1 handicap %lu ms\n", (unsigned long)m_handicapMs);
 }

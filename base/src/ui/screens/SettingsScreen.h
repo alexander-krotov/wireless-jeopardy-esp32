@@ -8,6 +8,7 @@ struct SettingsModel {
   uint32_t answerTimeMs   = 0;
   bool     startBeep      = false;
   uint8_t  countdownBeeps = 0;
+  uint32_t handicapMs     = 0;
 };
 
 // What the settings screen asks for when the user changes something.
@@ -15,6 +16,7 @@ struct SettingsActions {
   void (*changeAnswerTime)(int32_t deltaMs)   = nullptr;
   void (*setStartBeep)(bool on)               = nullptr;
   void (*changeCountdownBeeps)(int32_t delta) = nullptr;
+  void (*changeHandicap)(int32_t deltaMs)     = nullptr;
 };
 
 // Settings screen: header with a back button, then one row per setting.
@@ -31,6 +33,7 @@ class SettingsScreen {
   lv_obj_t* makeStepper(lv_obj_t* row, lv_event_cb_t cb, int32_t step);
   static void onTimeButton(lv_event_t* e);
   static void onCountdownButton(lv_event_t* e);
+  static void onHandicapButton(lv_event_t* e);
   static void onStartBeepSwitch(lv_event_t* e);
   static void onBackButton(lv_event_t* e);
 
@@ -42,6 +45,7 @@ class SettingsScreen {
   lv_obj_t*     m_timeValue      = nullptr;
   lv_obj_t*     m_startBeep      = nullptr;
   lv_obj_t*     m_countdownValue = nullptr;
+  lv_obj_t*     m_handicapValue  = nullptr;
   SettingsModel m_last;
   bool          m_first = true;
 };

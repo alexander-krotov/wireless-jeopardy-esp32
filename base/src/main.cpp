@@ -46,6 +46,11 @@ static void onCountdownBeepsChange(int32_t delta) {
   g_settings.setCountdownBeeps((int32_t)g_settings.countdownBeeps() + delta);
 }
 
+static void onHandicapChange(int32_t deltaMs) {
+  g_settings.setHandicapMs((int32_t)g_settings.handicapMs() + deltaMs);
+  g_game.setHandicapMs(g_settings.handicapMs());
+}
+
 static void broadcastState() {
   StateMsg m{};
   fillHeader(m.hdr, MsgType::State, Role::Base, 0);
@@ -137,11 +142,13 @@ void setup() {
 
   g_settings.begin();
   g_game.begin(g_settings.answerTimeMs());
+  g_game.setHandicapMs(g_settings.handicapMs());
 
   SettingsActions actions;
   actions.changeAnswerTime     = onAnswerTimeChange;
   actions.setStartBeep         = onStartBeepChange;
   actions.changeCountdownBeeps = onCountdownBeepsChange;
+  actions.changeHandicap       = onHandicapChange;
   if (!g_display.begin(actions)) Serial.println("Display init FAILED");
   // After the display: it brings up the shared I2C bus and the amplifier power.
   if (!g_speaker.begin(Wire)) Serial.println("Speaker init FAILED");
