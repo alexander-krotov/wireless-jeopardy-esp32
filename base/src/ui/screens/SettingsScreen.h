@@ -3,26 +3,45 @@
 
 #include <stdint.h>
 
+// Values shown on the settings screen.
+struct SettingsModel {
+  uint32_t answerTimeMs   = 0;
+  bool     startBeep      = false;
+  uint8_t  countdownBeeps = 0;
+};
+
+// What the settings screen asks for when the user changes something.
+struct SettingsActions {
+  void (*changeAnswerTime)(int32_t deltaMs)   = nullptr;
+  void (*setStartBeep)(bool on)               = nullptr;
+  void (*changeCountdownBeeps)(int32_t delta) = nullptr;
+};
+
 // Settings screen: header with a back button, then one row per setting.
-// Currently only the answer time (- / + in 1 s steps).
 class SettingsScreen {
  public:
-  using TimeChangeCallback = void (*)(int32_t deltaMs);
-  using BackCallback       = void (*)(void* ctx);
+  using BackCallback = void (*)(void* ctx);
 
-  void create(TimeChangeCallback onTimeChange, BackCallback onBack, void* ctx);
-  void update(uint32_t answerTimeMs);
+  void create(const SettingsActions& actions, BackCallback onBack, void* ctx);
+  void update(const SettingsModel& m);
   lv_obj_t* screen() const { return m_scr; }
 
  private:
+  lv_obj_t* makeRow(int index, const char* name);
+  lv_obj_t* makeStepper(lv_obj_t* row, lv_event_cb_t cb, int32_t step);
   static void onTimeButton(lv_event_t* e);
+  static void onCountdownButton(lv_event_t* e);
+  static void onStartBeepSwitch(lv_event_t* e);
   static void onBackButton(lv_event_t* e);
 
-  TimeChangeCallback m_onTimeChange = nullptr;
-  BackCallback       m_onBack       = nullptr;
-  void*              m_ctx          = nullptr;
+  SettingsActions m_actions;
+  BackCallback    m_onBack = nullptr;
+  void*           m_ctx    = nullptr;
 
-  lv_obj_t* m_scr       = nullptr;
-  lv_obj_t* m_timeValue = nullptr;
-  uint32_t  m_lastTimeMs = UINT32_MAX;
+  lv_obj_t*     m_scr            = nullptr;
+  lv_obj_t*     m_timeValue      = nullptr;
+  lv_obj_t*     m_startBeep      = nullptr;
+  lv_obj_t*     m_countdownValue = nullptr;
+  SettingsModel m_last;
+  bool          m_first = true;
 };

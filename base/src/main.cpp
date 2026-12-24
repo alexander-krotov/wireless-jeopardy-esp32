@@ -1,6 +1,5 @@
 // Base module firmware: game logic, main display, ESP-NOW hub.
 #include <Arduino.h>
-#include <Preferences.h>
 
 #include "EspNowLink.h"
 #include "QuizConfig.h"
@@ -8,6 +7,7 @@
 #include "audio/Speaker.h"
 #include "comm/ConsoleManager.h"
 #include "game/GameStateMachine.h"
+#include "settings/Settings.h"
 #include "ui/Display.h"
 
 using namespace quiz;
@@ -18,14 +18,13 @@ static GameStateMachine g_game;
 static Display          g_display;
 static Speaker          g_speaker;
 static uint32_t         g_lastBroadcastMs = 0;
-static Preferences      g_prefs;
+static Settings         g_settings;
 
-static constexpr uint32_t MIN_ANSWER_TIME_MS = 3000;
-static constexpr uint32_t MAX_ANSWER_TIME_MS = 60000;
-
-// Countdown beeps: a short beep as each of the last 2 seconds appears on screen,
-// then a longer, lower one when the time runs out (3 beeps in total).
-static constexpr uint32_t COUNTDOWN_BEEP_SECONDS = 2;
+// Short, high beep when the timer starts (if enabled in settings).
+static constexpr uint16_t START_BEEP_HZ          = 2500;
+static constexpr uint16_t START_BEEP_MS          = 120;
+// Countdown beeps (count set in settings, N): a short beep as each of the last
+// N-1 seconds appears on screen, then a longer, lower one when the time runs out.
 static constexpr uint16_t TICK_BEEP_HZ           = 1500;
 static constexpr uint16_t TICK_BEEP_MS           = 100;
 static constexpr uint16_t TIMEOUT_BEEP_HZ        = 1000;
@@ -34,14 +33,17 @@ static constexpr uint16_t TIMEOUT_BEEP_MS        = 400;
 static constexpr uint16_t ANSWER_BEEP_HZ         = 2000;
 static constexpr uint16_t ANSWER_BEEP_MS         = 80;
 
-// Touch -/+ on the answer-time setting; persisted in NVS.
+// Settings screen actions; Settings persists them in NVS.
 static void onAnswerTimeChange(int32_t deltaMs) {
   if (g_game.state() == GameState::Running) return;
-  int32_t t = (int32_t)g_game.answerTimeMs() + deltaMs;
-  t         = constrain(t, (int32_t)MIN_ANSWER_TIME_MS, (int32_t)MAX_ANSWER_TIME_MS);
-  g_game.setAnswerTimeMs((uint32_t)t);
-  g_prefs.putUInt("answerMs", (uint32_t)t);
-  Serial.printf("[settings] answer time %ld ms\n", (long)t);
+  g_settings.setAnswerTimeMs((int32_t)g_settings.answerTimeMs() + deltaMs);
+  g_game.setAnswerTimeMs(g_settings.answerTimeMs());
+}
+
+static void onStartBeepChange(bool on) { g_settings.setStartBeep(on); }
+
+static void onCountdownBeepsChange(int32_t delta) {
+  g_settings.setCountdownBeeps((int32_t)g_settings.countdownBeeps() + delta);
 }
 
 static void broadcastState() {
@@ -61,13 +63,16 @@ static void updateSounds() {
 
   GameState s = g_game.state();
   if (s == GameState::Running) {
-    if (lastState != GameState::Running) lastBeepSec = 0;
+    if (lastState != GameState::Running) {
+      lastBeepSec = 0;
+      if (g_settings.startBeep()) g_speaker.beep(START_BEEP_HZ, START_BEEP_MS);
+    }
     uint32_t sec = (g_game.remainingMs() + 999) / 1000;  // the number on screen
-    if (sec >= 1 && sec <= COUNTDOWN_BEEP_SECONDS && sec != lastBeepSec) {
+    if (sec >= 1 && sec < g_settings.countdownBeeps() && sec != lastBeepSec) {
       g_speaker.beep(TICK_BEEP_HZ, TICK_BEEP_MS);
       lastBeepSec = sec;
     }
-  } else if (s == GameState::Timeout && lastState == GameState::Running) {
+  } else if (s == GameState::Timeout && lastState == GameState::Running && g_settings.countdownBeeps()) {
     g_speaker.beep(TIMEOUT_BEEP_HZ, TIMEOUT_BEEP_MS);
   } else if (s == GameState::Answering && lastState != GameState::Answering) {
     g_speaker.beep(ANSWER_BEEP_HZ, ANSWER_BEEP_MS);
@@ -130,11 +135,14 @@ void setup() {
   delay(500);
   Serial.println("\n=== Quiz base ===");
 
-  g_prefs.begin("quiz", false);
-  uint32_t answerMs = g_prefs.getUInt("answerMs", QuizConfig::DEFAULT_ANSWER_TIME_MS);
-  g_game.begin(constrain(answerMs, MIN_ANSWER_TIME_MS, MAX_ANSWER_TIME_MS));
+  g_settings.begin();
+  g_game.begin(g_settings.answerTimeMs());
 
-  if (!g_display.begin(onAnswerTimeChange)) Serial.println("Display init FAILED");
+  SettingsActions actions;
+  actions.changeAnswerTime     = onAnswerTimeChange;
+  actions.setStartBeep         = onStartBeepChange;
+  actions.changeCountdownBeeps = onCountdownBeepsChange;
+  if (!g_display.begin(actions)) Serial.println("Display init FAILED");
   // After the display: it brings up the shared I2C bus and the amplifier power.
   if (!g_speaker.begin(Wire)) Serial.println("Speaker init FAILED");
   if (!g_link.begin(QuizConfig::WIFI_CHANNEL)) Serial.println("ESP-NOW init FAILED");
@@ -151,6 +159,6 @@ void loop() {
   if (g_game.consumeChanged() || millis() - g_lastBroadcastMs >= QuizConfig::STATE_BROADCAST_INTERVAL_MS)
     broadcastState();
 
-  g_display.render(g_game, g_consoles);
+  g_display.render(g_game, g_consoles, g_settings);
   g_display.update();
 }
