@@ -17,6 +17,7 @@
 // Handicap: P1's presses take effect only after a configurable delay. Meanwhile
 // the others can buzz as normal; if anything changes the state before the delay
 // is over (another player wins, time out, START / RESET), P1's press is dropped.
+// If another player wins although P1 pressed earlier, p1WasFirst() says so.
 //
 // Players send every press; this class alone decides what a press means.
 // Presses are judged by when they happened (base clock), not when they arrived.
@@ -45,6 +46,9 @@ class GameStateMachine {
   quiz::GameState state() const { return m_state; }
   uint8_t  winner() const { return m_winner; }
   bool     falseStart() const { return m_falseStart; }
+  // The winner won only because of the handicap: P1 pressed first, p1AheadMs() earlier.
+  bool     p1WasFirst() const { return m_p1WasFirst; }
+  uint32_t p1AheadMs() const { return m_p1AheadMs; }
   uint8_t  roundId() const { return m_round; }
   uint32_t remainingMs() const;
   uint32_t answerTimeMs() const { return m_answerTimeMs; }
@@ -63,6 +67,8 @@ class GameStateMachine {
   uint8_t         m_round        = 0;
   uint8_t         m_winner       = 0;
   bool            m_falseStart   = false;
+  bool            m_p1WasFirst   = false;
+  uint32_t        m_p1AheadMs    = 0;
   uint32_t        m_answerTimeMs = 0;
   uint32_t        m_handicapMs   = 0;
   bool            m_delayedPress = false;  // handicap player's press waiting out the delay

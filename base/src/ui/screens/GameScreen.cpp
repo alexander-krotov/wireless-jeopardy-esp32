@@ -19,6 +19,9 @@ constexpr uint32_t PLAYER_COLORS[QuizConfig::MAX_PLAYERS] = {
 
 // Big numbers: Montserrat 48 scaled 2x (LVGL transform zoom, 256 = 1x).
 constexpr uint16_t BIG_ZOOM = 512;
+// The answering player's number: 3.75x, a bit higher (no title above it).
+constexpr uint16_t ANSWER_ZOOM = 960;
+constexpr int      BIG_Y = -4, ANSWER_Y = -16;
 constexpr int      BIG_W = 140, BIG_H = 60;
 
 // Black text on light player colours (yellow), white otherwise.
@@ -77,15 +80,17 @@ void GameScreen::create(SettingsCallback onSettings, void* ctx) {
   lv_obj_set_style_transform_pivot_x(m_big, BIG_W / 2, 0);
   lv_obj_set_style_transform_pivot_y(m_big, BIG_H / 2, 0);
   lv_obj_set_style_transform_zoom(m_big, BIG_ZOOM, 0);
-  lv_obj_align(m_big, LV_ALIGN_CENTER, 0, -4);
+  lv_obj_align(m_big, LV_ALIGN_CENTER, 0, BIG_Y);
 
   m_sub = makeLabel(m_panel, &lv_font_montserrat_20, COLOR_TEXT);
   lv_obj_align(m_sub, LV_ALIGN_BOTTOM_MID, 0, -38);
 
   // Shares the space of the progress bar, which is hidden while answering.
-  m_note = makeLabel(m_panel, &lv_font_montserrat_14, COLOR_TEXT);
+  // Up to two lines; m_sub moves up to make room (see updateMain).
+  m_note = makeLabel(m_panel, &lv_font_montserrat_28, COLOR_TEXT);
+  lv_obj_set_style_text_align(m_note, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_text(m_note, "");
-  lv_obj_align(m_note, LV_ALIGN_BOTTOM_MID, 0, -14);
+  lv_obj_align(m_note, LV_ALIGN_BOTTOM_MID, 0, -8);
 
   m_bar = lv_bar_create(m_panel);
   lv_obj_set_size(m_bar, PANEL_W - 40, 12);
@@ -153,7 +158,8 @@ void GameScreen::update(const ScreenModel& m) {
 void GameScreen::updateMain(const ScreenModel& m) {
   const ScreenModel& p            = m_last;
   bool               stateChanged =
-      m_first || m.state != p.state || m.winner != p.winner || m.falseStart != p.falseStart;
+      m_first || m.state != p.state || m.winner != p.winner || m.falseStart != p.falseStart ||
+      m.p1WasFirst != p.p1WasFirst || m.p1AheadMs != p.p1AheadMs;
 
   if (stateChanged) {
     uint32_t bg = COLOR_IDLE;
@@ -171,7 +177,7 @@ void GameScreen::updateMain(const ScreenModel& m) {
         break;
       case GameState::Answering:
         bg = m.winner ? PLAYER_COLORS[m.winner - 1] : COLOR_IDLE;
-        lv_label_set_text(m_title, "PLAYER");
+        lv_label_set_text(m_title, "");
         lv_label_set_text_fmt(m_big, "%u", m.winner);
         lv_label_set_text(m_sub, "answers");
         break;
@@ -188,8 +194,26 @@ void GameScreen::updateMain(const ScreenModel& m) {
     lv_obj_set_style_text_color(m_big, fg, 0);
     lv_obj_set_style_text_color(m_sub, fg, 0);
     lv_obj_set_style_text_color(m_note, fg, 0);
-    bool falseStart = m.state == GameState::Answering && m.falseStart;
-    lv_label_set_text(m_note, falseStart ? "false start" : "");
+    bool answering  = m.state == GameState::Answering;
+    lv_obj_set_style_transform_zoom(m_big, answering ? ANSWER_ZOOM : BIG_ZOOM, 0);
+    lv_obj_align(m_big, LV_ALIGN_CENTER, 0, answering ? ANSWER_Y : BIG_Y);
+    bool falseStart = answering && m.falseStart;
+    bool p1First    = answering && m.p1WasFirst;
+    int noteLines = 0;
+    if (falseStart && p1First) {
+      lv_label_set_text_fmt(m_note, "false start\nP1 first by %lu ms", (unsigned long)m.p1AheadMs);
+      noteLines = 2;
+    } else if (p1First) {
+      lv_label_set_text_fmt(m_note, "P1 was first\nby %lu ms", (unsigned long)m.p1AheadMs);
+      noteLines = 2;
+    } else if (falseStart) {
+      lv_label_set_text(m_note, "false start");
+      noteLines = 1;
+    } else {
+      lv_label_set_text(m_note, "");
+    }
+    lv_obj_align(m_note, LV_ALIGN_BOTTOM_MID, 0, -8);
+    lv_obj_align(m_sub, LV_ALIGN_BOTTOM_MID, 0, noteLines == 2 ? -76 : noteLines == 1 ? -44 : -38);
     if (m.state == GameState::Running) lv_obj_clear_flag(m_bar, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(m_bar, LV_OBJ_FLAG_HIDDEN);
   }

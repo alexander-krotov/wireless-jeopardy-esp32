@@ -108,6 +108,8 @@ void Display::render(const GameStateMachine& game, const ConsoleManager& console
   m.round        = game.roundId();
   m.winner       = game.winner();
   m.falseStart   = game.falseStart();
+  m.p1WasFirst   = game.p1WasFirst();
+  m.p1AheadMs    = game.p1AheadMs();
   m.remainingMs  = game.remainingMs();
   m.answerTimeMs = game.answerTimeMs();
   m.masterOnline  = consoles.isMasterOnline();

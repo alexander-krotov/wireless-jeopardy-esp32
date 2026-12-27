@@ -5,6 +5,7 @@
 - `game/GameStateMachine` - IDLE / RUNNING / ANSWERING / TIMEOUT, answer timer, judges every press
   (win / false start / ignored) by when it happened. P1 handicap: P1's press takes effect only after a set
   delay (0-1000 ms in 50 ms steps); the others can buzz meanwhile, and P1's press is dropped if the state changes first.
+  If another player wins although P1 pressed earlier, the game screen notes "P1 was first by N ms".
 - `settings/Settings` - user settings persisted in NVS (answer time, start beep, countdown beeps, P1 handicap).
 - `comm/ConsoleManager` - tracks player and master consoles (MAC, last seen, battery).
 - `ui/Display` - LVGL on the ST7796 touch panel: game screen and settings screen (`ui/screens/`).

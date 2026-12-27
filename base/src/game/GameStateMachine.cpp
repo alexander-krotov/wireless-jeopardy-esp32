@@ -19,15 +19,19 @@ void GameStateMachine::start() {
     return;
   }
   m_round++;
-  m_winner     = 0;
-  m_falseStart = false;
+  m_winner      = 0;
+  m_falseStart  = false;
+  m_p1WasFirst  = false;
+  m_p1AheadMs   = 0;
   setState(GameState::Running);
   Serial.printf("[game] round %u started (%lu ms)\n", m_round, (unsigned long)m_answerTimeMs);
 }
 
 void GameStateMachine::reset() {
-  m_winner     = 0;
-  m_falseStart = false;
+  m_winner      = 0;
+  m_falseStart  = false;
+  m_p1WasFirst  = false;
+  m_p1AheadMs   = 0;
   setState(GameState::Idle);
   Serial.println("[game] reset");
 }
@@ -76,6 +80,12 @@ GameStateMachine::PressResult GameStateMachine::judge(uint8_t playerId, uint32_t
   // earliest pressedAtUs for extra fairness.
   m_winner     = playerId;
   m_falseStart = falseStart;
+  // Another player wins while P1's earlier press is still waiting out the handicap.
+  int32_t p1AheadUs = (int32_t)(pressedAtUs - m_delayedAtUs);
+  m_p1WasFirst      = m_delayedPress && playerId != HANDICAP_PLAYER && p1AheadUs > 0;
+  m_p1AheadMs       = m_p1WasFirst ? (uint32_t)(p1AheadUs + 500) / 1000 : 0;
+  if (m_p1WasFirst)
+    Serial.printf("[game] player %u was first by %lu ms (handicap)\n", HANDICAP_PLAYER, (unsigned long)m_p1AheadMs);
   if (falseStart) Serial.printf("[game] player %u FALSE START\n", playerId);
   else Serial.printf("[game] player %u pressed first (reaction %ld ms)\n", playerId, (long)(sinceStateUs / 1000));
   setState(GameState::Answering);
