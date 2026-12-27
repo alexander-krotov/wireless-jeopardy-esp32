@@ -8,7 +8,7 @@ class Settings {
   static constexpr uint32_t MIN_ANSWER_TIME_MS  = 3000;
   static constexpr uint32_t MAX_ANSWER_TIME_MS  = 60000;
   static constexpr uint8_t  MAX_COUNTDOWN_BEEPS = 10;
-  static constexpr uint32_t MAX_HANDICAP_MS     = 3000;
+  static constexpr uint32_t MAX_HANDICAP_MS     = 1000;
 
   void begin();
 
