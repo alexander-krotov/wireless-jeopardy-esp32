@@ -11,7 +11,7 @@ class Speaker {
  public:
   // Call after the shared I2C bus is up (Display::begin starts it).
   bool begin(TwoWire& wire);
-  // Queue a sine tone. Returns false if the speaker is not ready or the queue is full.
+  // Queue a sine tone (freqHz 0 = a pause). Returns false if the speaker is not ready or the queue is full.
   bool beep(uint16_t freqHz, uint16_t durationMs);
   bool ready() const { return m_ready; }
 
