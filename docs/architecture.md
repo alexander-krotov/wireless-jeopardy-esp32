@@ -13,7 +13,7 @@
 - `audio/Speaker` - ES8311 codec over I2S: non-blocking beeps (timer start, countdown, longer one at time up;
   the answering player's number is given by the number of beeps: P1 one, P4 four; one for everybody if switched off in settings).
 - `lamp/WizLamp` - WiZ smart lamp on the base's WiFi access point (see below).
-- `main.cpp` - glue: receive ESP-NOW -> update game -> broadcast state -> render -> lamp colour.
+- `main.cpp` - glue: receive ESP-NOW and USB commands (`docs/protocol.md`) -> update game -> broadcast state -> render -> lamp colour.
 
 ### WiFi access point and WiZ lamp
 

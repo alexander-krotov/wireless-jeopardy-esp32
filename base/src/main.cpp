@@ -226,6 +226,37 @@ static void handlePacket(const EspNowPacket& p) {
   }
 }
 
+// Commands from a computer on the USB port, one per line: START and RESET do the
+// same as the master console's buttons. Each is answered with a "[usb]" log line.
+static void handleUsbLine(const char* line) {
+  if (!strcmp(line, "START")) {
+    Serial.println("[usb] START");
+    g_game.start();
+  } else if (!strcmp(line, "RESET")) {
+    Serial.println("[usb] RESET");
+    g_game.reset();
+  } else {
+    Serial.println("[usb] unknown command");
+  }
+}
+
+static void readUsbCommands() {
+  static char   line[16];
+  static size_t len = 0;  // sizeof line = too long, not a command
+
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c == '\r' || c == '\n') {
+      if (!len) continue;  // empty line, or the second half of CR LF
+      line[len < sizeof line ? len : 0] = '\0';
+      len = 0;
+      handleUsbLine(line);
+    } else if (len < sizeof line) {
+      line[len++] = c;
+    }
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   delay(500);
@@ -257,6 +288,7 @@ void setup() {
 void loop() {
   EspNowPacket p;
   while (g_link.receive(p)) handlePacket(p);
+  readUsbCommands();
 
   g_game.update();
   updateSounds();

@@ -46,4 +46,6 @@ cd master && pio run -t upload
 5. The answering player is shown for 5 s, then the base returns to `IDLE` by itself.
 6. **START** begins a new round (ignored while the timer is running or a player number is shown), **RESET** returns to `IDLE`.
 
+START and RESET can also be sent to the base from a computer over USB, see [docs/protocol.md](docs/protocol.md).
+
 See [docs/protocol.md](docs/protocol.md) and [docs/architecture.md](docs/architecture.md).
