@@ -38,7 +38,7 @@ cd master && pio run -t upload
 ## Game flow
 
 1. Master presses **START** -> base starts the timer and broadcasts `RUNNING` (player LEDs stay off).
-2. First player to press -> base shows the winner, broadcasts `ANSWERING`; winner's LED turns red, the others stay off.
+2. First player to press -> base shows the winner and beeps their number (P1 once ... P4 four times), broadcasts `ANSWERING`; winner's LED turns red, the others stay off.
 3. No press before the timer expires -> `TIMEOUT` (TIME UP), which returns to `IDLE` by itself after 4 s.
 4. A press while no timer is running (before START, or on the TIME UP screen) -> the player gets the floor
    with a "false start" note.

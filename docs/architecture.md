@@ -9,7 +9,8 @@
 - `settings/Settings` - user settings persisted in NVS (answer time, start beep, countdown beeps, P1 handicap).
 - `comm/ConsoleManager` - tracks player and master consoles (MAC, last seen, battery).
 - `ui/Display` - LVGL on the ST7796 touch panel: game screen and settings screen (`ui/screens/`).
-- `audio/Speaker` - ES8311 codec over I2S: non-blocking beeps (timer start, countdown, longer one at time up).
+- `audio/Speaker` - ES8311 codec over I2S: non-blocking beeps (timer start, countdown, longer one at time up;
+  the answering player's number is given by the number of beeps: P1 one, P4 four).
 - `lamp/WizLamp` - WiZ smart lamp on the base's WiFi access point (see below).
 - `main.cpp` - glue: receive ESP-NOW -> update game -> broadcast state -> render -> lamp colour.
 

@@ -16,7 +16,7 @@ constexpr int16_t  AMPLITUDE     = 12000;  // of 32767; overall loudness also se
 constexpr uint8_t  DAC_VOLUME    = 0xBF;   // ES8311 REG32: 0xBF = 0 dB, 0.5 dB per step
 constexpr uint32_t FADE_MS       = 4;      // ramp in/out to avoid clicks
 constexpr size_t   CHUNK_FRAMES  = 256;
-constexpr size_t   QUEUE_LEN     = 4;
+constexpr size_t   QUEUE_LEN     = 16;   // tones and pauses; P4's four beeps take 7
 
 struct Tone {
   uint16_t freqHz;

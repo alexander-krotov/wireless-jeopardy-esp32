@@ -36,9 +36,10 @@ static constexpr uint16_t TICK_BEEP_HZ           = 1500;
 static constexpr uint16_t TICK_BEEP_MS           = 100;
 static constexpr uint16_t TIMEOUT_BEEP_HZ        = 1000;
 static constexpr uint16_t TIMEOUT_BEEP_MS        = 400;
-// Short beep when a player number appears on screen.
+// When a player number appears on screen: as many short beeps as the number.
 static constexpr uint16_t ANSWER_BEEP_HZ         = 2000;
 static constexpr uint16_t ANSWER_BEEP_MS         = 80;
+static constexpr uint16_t ANSWER_BEEP_GAP_MS     = 100;
 
 // Settings screen actions; Settings persists them in NVS.
 static void onAnswerTimeChange(int32_t deltaMs) {
@@ -87,7 +88,10 @@ static void updateSounds() {
   } else if (s == GameState::Timeout && lastState == GameState::Running && g_settings.countdownBeeps()) {
     g_speaker.beep(TIMEOUT_BEEP_HZ, TIMEOUT_BEEP_MS);
   } else if (s == GameState::Answering && lastState != GameState::Answering) {
-    g_speaker.beep(ANSWER_BEEP_HZ, ANSWER_BEEP_MS);
+    for (uint8_t i = 0; i < g_game.winner(); i++) {
+      if (i) g_speaker.beep(0, ANSWER_BEEP_GAP_MS);
+      g_speaker.beep(ANSWER_BEEP_HZ, ANSWER_BEEP_MS);
+    }
   }
   lastState = s;
 }
