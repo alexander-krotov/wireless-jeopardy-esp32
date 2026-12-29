@@ -11,7 +11,7 @@
 - `ui/Display` - LVGL on the ST7796 touch panel: game screen and settings screen (`ui/screens/`).
 - `audio/Speaker` - ES8311 codec over I2S: non-blocking beeps (timer start, countdown, longer one at time up).
 - `lamp/WizLamp` - WiZ smart lamp on the base's WiFi access point (see below).
-- `main.cpp` - glue: receive ESP-NOW -> update game -> broadcast state -> render -> lamp colour.
+- `main.cpp` - glue: receive ESP-NOW and USB commands (`docs/protocol.md`) -> update game -> broadcast state -> render -> lamp colour.
 
 ### WiFi access point and WiZ lamp
 

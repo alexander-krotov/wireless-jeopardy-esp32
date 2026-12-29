@@ -104,3 +104,17 @@ and while it holds the floor (ANSWERING with its id). The master needs nothing m
 Otherwise the radio is in modem sleep (wakes 10 ms per second) and the base counts as alive
 while ping ACKs keep arriving (link lost after 25 s without one). Sending never waits for the
 radio, so PRESS and MASTER_CMD are not delayed.
+
+## USB commands
+
+Not ESP-NOW: a computer on the base's USB port can send commands as text over the same serial
+connection (115200 baud) that carries the log. One command per line, upper case, ending with LF or CR LF.
+
+| Line    | Effect                                 | First log line in reply |
+|---------|----------------------------------------|-------------------------|
+| `START` | same as the START button of the master | `[usb] START`           |
+| `RESET` | same as the RESET button of the master | `[usb] RESET`           |
+
+Anything else is answered with `[usb] unknown command`. The reply only confirms that the command arrived;
+the `[game]` line after it tells what happened (e.g. `START ignored: timer already running`).
+The master console keeps working as usual next to the computer.
