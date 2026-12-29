@@ -6,11 +6,12 @@
   (win / false start / ignored) by when it happened. P1 handicap: P1's press takes effect only after a set
   delay (0-1000 ms in 50 ms steps); the others can buzz meanwhile, and P1's press is dropped if the state changes first.
   If another player wins although P1 pressed earlier, the game screen notes "P1 was first by N ms".
-- `settings/Settings` - user settings persisted in NVS (answer time, start beep, countdown beeps, P1 handicap).
+- `settings/Settings` - user settings persisted in NVS (answer time, start beep, countdown beeps,
+  player number beeps, P1 handicap).
 - `comm/ConsoleManager` - tracks player and master consoles (MAC, last seen, battery).
 - `ui/Display` - LVGL on the ST7796 touch panel: game screen and settings screen (`ui/screens/`).
 - `audio/Speaker` - ES8311 codec over I2S: non-blocking beeps (timer start, countdown, longer one at time up;
-  the answering player's number is given by the number of beeps: P1 one, P4 four).
+  the answering player's number is given by the number of beeps: P1 one, P4 four; one for everybody if switched off in settings).
 - `lamp/WizLamp` - WiZ smart lamp on the base's WiFi access point (see below).
 - `main.cpp` - glue: receive ESP-NOW -> update game -> broadcast state -> render -> lamp colour.
 

@@ -126,6 +126,7 @@ void Display::render(const GameStateMachine& game, const ConsoleManager& console
   sm.answerTimeMs   = settings.answerTimeMs();
   sm.startBeep      = settings.startBeep();
   sm.countdownBeeps = settings.countdownBeeps();
+  sm.numberBeeps    = settings.numberBeeps();
   sm.handicapMs     = settings.handicapMs();
   m_settings.update(sm);
   // A round started from the master console: get back to the game.

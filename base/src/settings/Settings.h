@@ -18,12 +18,15 @@ class Settings {
   bool startBeep() const { return m_startBeep; }
   // Beeps at the end of the timer, the last (longer) one included; 0 = silent.
   uint8_t countdownBeeps() const { return m_countdownBeeps; }
+  // Beep the answering player's number (P1 once ... P4 four times); off = one beep.
+  bool numberBeeps() const { return m_numberBeeps; }
   // Delay before P1's press takes effect; 0 = none.
   uint32_t handicapMs() const { return m_handicapMs; }
 
   void setAnswerTimeMs(int32_t ms);
   void setStartBeep(bool on);
   void setCountdownBeeps(int32_t n);
+  void setNumberBeeps(bool on);
   void setHandicapMs(int32_t ms);
 
  private:
@@ -31,5 +34,6 @@ class Settings {
   uint32_t    m_answerTimeMs   = 0;
   bool        m_startBeep      = true;
   uint8_t     m_countdownBeeps = 3;
+  bool        m_numberBeeps    = true;
   uint32_t    m_handicapMs     = 0;
 };

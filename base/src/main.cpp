@@ -36,7 +36,8 @@ static constexpr uint16_t TICK_BEEP_HZ           = 1500;
 static constexpr uint16_t TICK_BEEP_MS           = 100;
 static constexpr uint16_t TIMEOUT_BEEP_HZ        = 1000;
 static constexpr uint16_t TIMEOUT_BEEP_MS        = 400;
-// When a player number appears on screen: as many short beeps as the number.
+// When a player number appears on screen: as many short beeps as the number,
+// or just one if number beeps are off in settings.
 static constexpr uint16_t ANSWER_BEEP_HZ         = 2000;
 static constexpr uint16_t ANSWER_BEEP_MS         = 80;
 static constexpr uint16_t ANSWER_BEEP_GAP_MS     = 100;
@@ -53,6 +54,8 @@ static void onStartBeepChange(bool on) { g_settings.setStartBeep(on); }
 static void onCountdownBeepsChange(int32_t delta) {
   g_settings.setCountdownBeeps((int32_t)g_settings.countdownBeeps() + delta);
 }
+
+static void onNumberBeepsChange(bool on) { g_settings.setNumberBeeps(on); }
 
 static void onHandicapChange(int32_t deltaMs) {
   g_settings.setHandicapMs((int32_t)g_settings.handicapMs() + deltaMs);
@@ -88,7 +91,8 @@ static void updateSounds() {
   } else if (s == GameState::Timeout && lastState == GameState::Running && g_settings.countdownBeeps()) {
     g_speaker.beep(TIMEOUT_BEEP_HZ, TIMEOUT_BEEP_MS);
   } else if (s == GameState::Answering && lastState != GameState::Answering) {
-    for (uint8_t i = 0; i < g_game.winner(); i++) {
+    uint8_t beeps = g_settings.numberBeeps() ? g_game.winner() : 1;
+    for (uint8_t i = 0; i < beeps; i++) {
       if (i) g_speaker.beep(0, ANSWER_BEEP_GAP_MS);
       g_speaker.beep(ANSWER_BEEP_HZ, ANSWER_BEEP_MS);
     }
@@ -235,6 +239,7 @@ void setup() {
   actions.changeAnswerTime     = onAnswerTimeChange;
   actions.setStartBeep         = onStartBeepChange;
   actions.changeCountdownBeeps = onCountdownBeepsChange;
+  actions.setNumberBeeps       = onNumberBeepsChange;
   actions.changeHandicap       = onHandicapChange;
   if (!g_display.begin(actions)) Serial.println("Display init FAILED");
   // After the display: it brings up the shared I2C bus and the amplifier power.
